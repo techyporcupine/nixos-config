@@ -672,11 +672,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1783596080,
-        "narHash": "sha256-yO4s9x+uGT8uv54OJOyM8DUsvRhjuIY8hcBrrl7J6B8=",
+        "lastModified": 1795916407,
+        "narHash": "sha256-8ECfKGbOem0zoJ0dRPSZ/+tTPfYBibXiZeMJq6NZElk=",
         "owner": "bowmanjd",
         "repo": "kokoro-flake",
-        "rev": "a6b40aa05bf31a04c86da2fc0f803d43a2d5221a",
+        "rev": "b8564ad9633083497c9f630c937b24c75bf5fdf6",
         "type": "github"
       },
       "original": {
