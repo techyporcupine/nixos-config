@@ -122,6 +122,21 @@
         beautifulsoup4
         plotly
         matplotlib
+        xlsxwriter
+        (buildPythonPackage rec {
+          pname = "pysimplegui";
+          version = "6.4"; # check PyPI for the latest version
+          pyproject = true;
+
+          src = fetchPypi {
+            inherit pname version;
+            hash = "sha256-jbfSqdrcwvT3R/1tErBu/U8nzb8SuobxVUx5zSkFBgI=";
+          };
+
+          build-system = [setuptools];
+          dependencies = [tkinter];
+          doCheck = false;
+        })
       ]))
   ];
 
