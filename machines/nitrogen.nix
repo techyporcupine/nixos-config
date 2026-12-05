@@ -80,19 +80,19 @@
           "chat_template_kwargs.reasoning_effort" = {
             none = "off";
             minimal = "low";
-            medium = "high";
+            medium = "low";
             max = "xhigh";
           };
           reasoning_effort = {
             none = "off";
             minimal = "low";
-            medium = "high";
+            medium = "low";
             max = "xhigh";
           };
           "reasoning.effort" = {
             none = "off";
             minimal = "low";
-            medium = "high";
+            medium = "low";
             max = "xhigh";
           };
         };
