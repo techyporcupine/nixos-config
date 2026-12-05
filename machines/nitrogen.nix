@@ -75,6 +75,27 @@
             max = "xhigh";
           };
         };
+        # Qwen 4's template only accepts off, low, high, and xhigh.
+        paramMap.medium = {
+          "chat_template_kwargs.reasoning_effort" = {
+            none = "off";
+            minimal = "low";
+            medium = "high";
+            max = "xhigh";
+          };
+          reasoning_effort = {
+            none = "off";
+            minimal = "low";
+            medium = "high";
+            max = "xhigh";
+          };
+          "reasoning.effort" = {
+            none = "off";
+            minimal = "low";
+            medium = "high";
+            max = "xhigh";
+          };
+        };
       };
     };
     beszel = {
@@ -93,7 +114,6 @@
     acceleration = "dual";
     nativeCpu = true;
     llguidance = true;
-    unslothInkling2 = true;
 
     # GPU architecture targets
     cudaCapabilities = ["75" "86"]; # GTX 1650 (sm_75 / Turing), RTX 3080 Ti (sm_86 / Ampere)
