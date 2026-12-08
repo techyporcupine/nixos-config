@@ -28,7 +28,7 @@ in {
       voice-support = {
         image = "ghcr.io/ohf-voice/app-voice-support-standalone:latest";
         autoStart = true;
-        ports = ["127.0.0.1:10900:10900"];
+        ports = ["0.0.0.0:10900:10900"];
         volumes = ["/home/${config.tp.username}/voice-support:/data"];
         extraOptions = [
           "--pull=newer"
