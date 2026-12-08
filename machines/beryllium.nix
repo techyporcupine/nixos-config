@@ -197,8 +197,9 @@
     enable32Bit = true;
   };
 
-  # Disable swap (explicit override)
+  # Keep disk swap off (Btrfs on ZFS) and use compressed in-RAM zram instead
   swapDevices = lib.mkForce [];
+  zramSwap.enable = true;
 
   # --- System footer: kernel/initrd/network defaults ---
   # Tunable defaults for kernel/initrd modules and networking. Change only when needed.
