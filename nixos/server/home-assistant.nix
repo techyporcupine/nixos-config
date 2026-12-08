@@ -77,6 +77,7 @@ in {
 
           # Temp ports
           8124
+          10900 # voice-support
         ];
         allowedUDPPorts = [
           # Homekit
