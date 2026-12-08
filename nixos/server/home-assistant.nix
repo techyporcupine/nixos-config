@@ -25,7 +25,19 @@ in {
           "--cap-add=NET_RAW"
         ];
       };
+      voice-support = {
+        image = "ghcr.io/ohf-voice/app-voice-support-standalone:latest";
+        autoStart = true;
+        ports = ["127.0.0.1:10900:10900"];
+        volumes = ["/home/${config.tp.username}/voice-support:/data"];
+        extraOptions = [
+          "--pull=newer"
+        ];
+      };
     };
+    systemd.tmpfiles.rules = [
+      "d /home/${config.tp.username}/voice-support 0755 root root -"
+    ];
     environment.systemPackages = with pkgs; [
       net-snmp
     ];
