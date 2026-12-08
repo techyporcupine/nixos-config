@@ -112,6 +112,7 @@
     ansible
     commet-chat
     ventoy-full-qt
+    gparted
 
     # python packages
     (python3.withPackages (ps:
