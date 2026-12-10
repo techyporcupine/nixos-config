@@ -75,6 +75,12 @@
             max = "xhigh";
           };
         };
+        # smart-pi is RL-trained with thinking disabled; keep clients from turning it back on.
+        paramMap."smart-pi" = {
+          "chat_template_kwargs.enable_thinking" = {
+            "true" = false;
+          };
+        };
         # Qwen 4's template only accepts off, low, high, and xhigh.
         paramMap.medium = {
           "chat_template_kwargs.reasoning_effort" = {
