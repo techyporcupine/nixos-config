@@ -59,7 +59,7 @@
       enable = true;
       smartProxy = {
         enable = true;
-        candidates = ["smart" "inkling" "medium"];
+        candidates = ["smart" "smart-pi" "inkling" "medium"];
         # Qwen 3.8 27B's template only accepts low, medium, high (-> xhigh), and xhigh.
         paramMap.smart = {
           "chat_template_kwargs.reasoning_effort" = {
@@ -73,6 +73,12 @@
           "reasoning.effort" = {
             minimal = "low";
             max = "xhigh";
+          };
+        };
+        # smart-pi is RL-trained with thinking disabled; keep clients from turning it back on.
+        paramMap."smart-pi" = {
+          "chat_template_kwargs.enable_thinking" = {
+            "true" = false;
           };
         };
         # Qwen 4's template only accepts off, low, high, and xhigh.
