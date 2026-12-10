@@ -244,11 +244,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796817073,
-        "narHash": "sha256-ENfoL/s7QOA7lc3PYywR4WaANL5pZcFZGu9jpMIMetE=",
+        "lastModified": 1796864929,
+        "narHash": "sha256-2oE7nYrF5UbHMcMKDlhLbDaPspqdY9IthCpYs2h/uGE=",
         "owner": "bowmanjd",
         "repo": "franken-llama",
-        "rev": "4f710e48d817b5bc1954acd60979c2db3895e4f7",
+        "rev": "ef805eb9ea67aa5a72325c435d7fb0a9918109cd",
         "type": "github"
       },
       "original": {
