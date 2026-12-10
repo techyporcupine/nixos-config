@@ -95,6 +95,8 @@
     n8n.enable = false;
   };
 
+  tp.rtl-sdr.enable = true;
+
   services.wyoming.openwakeword = {
     enable = true;
     uri = "tcp://0.0.0.0:10400";
