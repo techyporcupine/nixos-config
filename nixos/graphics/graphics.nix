@@ -56,6 +56,7 @@ in {
       scrcpy
       yubioath-flutter
       webcord
+      inkscape
     ];
 
     # Globally enable Wayland in electron apps
