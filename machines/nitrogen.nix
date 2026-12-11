@@ -57,11 +57,9 @@
   tp.server = {
     llama-server = {
       enable = true;
-      smartProxy = {
-        enable = true;
-        candidates = ["smart" "smart-pi" "inkling" "medium"];
+      smartProxy = let
         # Qwen 3.8 27B's template only accepts low, medium, high (-> xhigh), and xhigh.
-        paramMap.smart = {
+        qwen38ParamMap = {
           "chat_template_kwargs.reasoning_effort" = {
             minimal = "low";
             max = "xhigh";
@@ -75,12 +73,17 @@
             max = "xhigh";
           };
         };
+      in {
+        enable = true;
+        candidates = ["smart" "smart-pi" "smart-pi-think" "inkling" "medium"];
+        paramMap.smart = qwen38ParamMap;
         # smart-pi is RL-trained with thinking disabled; keep clients from turning it back on.
         paramMap."smart-pi" = {
           "chat_template_kwargs.enable_thinking" = {
             "true" = false;
           };
         };
+        paramMap."smart-pi-think" = qwen38ParamMap;
         # Qwen 4's template only accepts off, low, high, and xhigh.
         paramMap.medium = {
           "chat_template_kwargs.reasoning_effort" = {
