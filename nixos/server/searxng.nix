@@ -42,6 +42,8 @@ in {
           # Wikimedia rejects this build's user agent; fixed upstream in searxng#6870
           wikidata.disabled = true;
           bing.disabled = false;
+          # Breaks ties with Bing so Google CSE results lead the top of the list
+          "google cse".weight = 1.1;
           # Brave cloaks result URLs against scrapers; upstream marked it inactive in searxng#6971
           brave.disabled = true;
           # News engines that fail on every query from our IP
