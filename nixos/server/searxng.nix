@@ -42,6 +42,9 @@ in {
           # Wikimedia rejects this build's user agent; fixed upstream in searxng#6870
           wikidata.disabled = true;
           bing.disabled = false;
+          # News engines that fail on every query from our IP
+          "google news".disabled = true;
+          reuters.disabled = true;
           # Tor-only engines that fail to load without a Tor proxy
           ahmia.inactive = true;
           torch.inactive = true;
