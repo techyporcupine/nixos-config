@@ -106,6 +106,9 @@
 
   services.journald.settings.Journal.SystemMaxUse = "500M";
 
+  # Lets Proxmox freeze filesystems for consistent backups and shut the VM down cleanly
+  services.qemuGuest.enable = true;
+
   services.wyoming.openwakeword = {
     enable = true;
     uri = "tcp://0.0.0.0:10400";
@@ -214,7 +217,7 @@
 
   # --- System footer: kernel/initrd/network defaults ---
   # Tunable defaults for kernel/initrd modules and networking. Change only when needed.
-  boot.initrd.availableKernelModules = ["xhci_pci" "ahci" "usbhid" "usb_storage" "sd_mod" "sr_mod" "rtsx_usb_sdmmc"];
+  boot.initrd.availableKernelModules = ["xhci_pci" "ahci" "virtio_pci" "virtio_scsi" "usbhid" "usb_storage" "sd_mod" "sr_mod" "rtsx_usb_sdmmc"];
   boot.initrd.kernelModules = [];
   boot.kernelModules = ["kvm-intel"];
   boot.extraModulePackages = [];

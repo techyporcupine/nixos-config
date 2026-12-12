@@ -30,12 +30,15 @@
                 # BTRFS Subvolumes and where they are mounted
                 subvolumes = {
                   # The rootfs, mounted at / on the disk
+                  # btrfs takes compression from the first mount of the filesystem, which is /,
+                  # so it must be set here for /home and /nix to get it too
                   "/rootfs" = {
+                    mountOptions = ["compress=zstd" "noatime"];
                     mountpoint = "/";
                   };
                   # the home dir, mounted at /home on the disk with some nice zstd compression
                   "/home" = {
-                    mountOptions = ["compress=zstd"];
+                    mountOptions = ["compress=zstd" "noatime"];
                     mountpoint = "/home";
                   };
                   # the nix dir, mounted at /nix with zstd compression
