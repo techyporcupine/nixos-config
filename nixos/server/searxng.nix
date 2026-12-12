@@ -30,12 +30,34 @@ in {
           limiter = false;
           public_instance = false;
         };
-        search.formats = ["html" "json"];
+        search = {
+          formats = ["html" "json"];
+          default_lang = "en-US";
+        };
         ui.static_use_hash = true;
+        # Merged by name into the default engine list
+        engines = lib.mapAttrsToList (name: value: {inherit name;} // value) {
+          # Our IP gets a CAPTCHA on every query
+          duckduckgo.disabled = true;
+          # Wikimedia rejects this build's user agent; fixed upstream in searxng#6870
+          wikidata.disabled = true;
+          bing.disabled = false;
+          # Tor-only engines that fail to load without a Tor proxy
+          ahmia.inactive = true;
+          torch.inactive = true;
+        };
+      };
+      configureUwsgi = true;
+      uwsgiConfig = {
+        http = "127.0.0.1:${toString cfg.port}";
+        disable-logging = true;
+        processes = 2;
+        threads = 4;
       };
     };
 
-    systemd.services.searx.serviceConfig.MemoryMax = "512M";
+    # uWSGI hosts only SearXNG on this machine
+    systemd.services.uwsgi.serviceConfig.MemoryMax = "512M";
 
     services.traefik.dynamicConfigOptions.http = {
       routers = {
