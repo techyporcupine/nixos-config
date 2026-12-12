@@ -42,6 +42,8 @@ in {
           # Wikimedia rejects this build's user agent; fixed upstream in searxng#6870
           wikidata.disabled = true;
           bing.disabled = false;
+          # Brave cloaks result URLs against scrapers; upstream marked it inactive in searxng#6971
+          brave.disabled = true;
           # News engines that fail on every query from our IP
           "google news".disabled = true;
           reuters.disabled = true;
