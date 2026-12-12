@@ -5,7 +5,7 @@
     disk = {
       # Set up disk called "vdb"
       vdb = {
-        device = "/dev/sda";
+        device = "/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi0";
         type = "disk";
         content = {
           type = "gpt";
