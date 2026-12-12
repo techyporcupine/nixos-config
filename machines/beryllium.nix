@@ -97,6 +97,15 @@
 
   tp.rtl-sdr.enable = true;
 
+  # Each Home Assistant update leaves a ~2.5 GB image behind
+  virtualisation.podman.autoPrune = {
+    enable = true;
+    dates = "weekly";
+    flags = ["--all"];
+  };
+
+  services.journald.settings.Journal.SystemMaxUse = "500M";
+
   services.wyoming.openwakeword = {
     enable = true;
     uri = "tcp://0.0.0.0:10400";
