@@ -109,6 +109,15 @@
   # Lets Proxmox freeze filesystems for consistent backups and shut the VM down cleanly
   services.qemuGuest.enable = true;
 
+  # Text corpus for the family agent, on its own virtual disk that Proxmox leaves
+  # out of backups. Formatted by hand once (mkfs.btrfs -L lake on the whole disk).
+  # Services that use it should set RequiresMountsFor = "/srv/lake".
+  fileSystems."/srv/lake" = {
+    device = "/dev/disk/by-label/lake";
+    fsType = "btrfs";
+    options = ["compress-force=zstd" "noatime" "nofail"];
+  };
+
   services.wyoming.openwakeword = {
     enable = true;
     uri = "tcp://0.0.0.0:10400";
