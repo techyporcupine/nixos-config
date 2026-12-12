@@ -19,5 +19,6 @@
     ./llama-server
     ./zipline.nix
     ./n8n.nix
+    ./searxng.nix
   ];
 }
