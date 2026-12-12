@@ -34,6 +34,7 @@
   tp.disks = {
     enable = true;
   };
+  services.fstrim.enable = true;
 
   # System features
   tp.system = {

@@ -209,14 +209,10 @@
         ];
       };
 
-      # Framework laptop (backup/secondary)
+      # Proxmox VM: self-hosted services hub
       beryllium = mkSystem {
         hostname = "beryllium";
         overlays = llamaOverlays;
-        extraModules = [
-          inputs.nixos-hardware.nixosModules.framework-13-7040-amd
-          inputs.lanzaboote.nixosModules.lanzaboote
-        ];
       };
 
       # Server
