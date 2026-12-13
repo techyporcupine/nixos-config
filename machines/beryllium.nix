@@ -95,6 +95,7 @@
     authentik.enable = true;
     n8n.enable = false;
     searxng.enable = true;
+    fesnyng.enable = true;
   };
 
   tp.rtl-sdr.enable = true;

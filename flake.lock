@@ -92,6 +92,26 @@
         "type": "github"
       }
     },
+    "fesnyng": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797122036,
+        "narHash": "sha256-2oXYLnCaLJCZ93AKbgCZeU8EQuRoTRPZgCYsFolBv74=",
+        "owner": "bowmanjd",
+        "repo": "fesnyng",
+        "rev": "45b2ac4e036103ae8f5828a48eb37285c951d6cc",
+        "type": "github"
+      },
+      "original": {
+        "owner": "bowmanjd",
+        "repo": "fesnyng",
+        "type": "github"
+      }
+    },
     "flake-compat": {
       "flake": false,
       "locked": {
@@ -960,6 +980,7 @@
       "inputs": {
         "catppuccin": "catppuccin",
         "disko": "disko",
+        "fesnyng": "fesnyng",
         "franken-llama": "franken-llama",
         "home-manager": "home-manager",
         "home-manager-stable": "home-manager-stable",

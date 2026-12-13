@@ -43,6 +43,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Search router across free search API allowances (beryllium)
+    fesnyng = {
+      url = "github:bowmanjd/fesnyng";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Kokoro TTS standalone flake
     kokoro-flake = {
       url = "github:bowmanjd/kokoro-flake";
@@ -145,6 +151,7 @@
       inputs.home-manager.nixosModules.home-manager
       inputs.catppuccin.nixosModules.catppuccin
       inputs.franken-llama.nixosModules.default
+      inputs.fesnyng.nixosModules.default
       inputs.kokoro-flake.nixosModules.default
     ];
 

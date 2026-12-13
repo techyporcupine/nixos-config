@@ -20,5 +20,6 @@
     ./zipline.nix
     ./n8n.nix
     ./searxng.nix
+    ./fesnyng.nix
   ];
 }
