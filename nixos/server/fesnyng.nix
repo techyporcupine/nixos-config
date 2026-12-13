@@ -13,6 +13,11 @@ in {
       default = 5335;
       description = "Loopback port fesnyng listens on.";
     };
+    embedUrl = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = "http://10.15.0.11:5349/v1/embeddings";
+      description = "Embeddings endpoint used to pick relevant passages from fetched pages; null ranks by keywords only.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -22,6 +27,10 @@ in {
       environmentFile = "/var/secrets/fesnyng-env";
       settings = {
         listen = "127.0.0.1:${toString cfg.port}";
+        excerpts = lib.optionalAttrs (cfg.embedUrl != null) {
+          embed_url = cfg.embedUrl;
+          embed_model = "embeddinggemma-2";
+        };
         # Budgets sit about 10% under each free allowance: Exa's $10 at
         # $0.007 a search, Tavily's 1,000 credits, Brave's $5 at $5 per 1,000.
         providers =
@@ -47,6 +56,8 @@ in {
             type = "searxng";
             url = "http://127.0.0.1:${toString searxng.port}/search";
             fallback = true;
+            # SearXNG returns one-line snippets; build excerpts from the pages.
+            fetch_pages = true;
           };
       };
     };
