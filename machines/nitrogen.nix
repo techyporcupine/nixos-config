@@ -75,8 +75,8 @@
         };
       in {
         enable = true;
-        candidates = ["smart" "smart-pi" "smart-pi-think" "inkling" "medium"];
-        paramMap.smart = qwen38ParamMap;
+        candidates = ["smart-qwen" "smart-pi" "smart-pi-think" "inkling" "medium"];
+        paramMap."smart-qwen" = qwen38ParamMap;
         # smart-pi is RL-trained with thinking disabled; keep clients from turning it back on.
         paramMap."smart-pi" = {
           "chat_template_kwargs.enable_thinking" = {

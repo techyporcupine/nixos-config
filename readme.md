@@ -44,8 +44,8 @@ nix flake update franken-llama
 On nitrogen, clients that request the `smart` model get whichever candidate is loaded (the 27B or the mid-range MoE), so they never trigger a swap. To change which one that is:
 
 ```bash
-curl -X POST http://nitrogen:5349/smart-proxy/switch -d '{"model":"smart"}'   # big, slow, smartest
-curl -X POST http://nitrogen:5349/smart-proxy/switch -d '{"model":"medium"}'  # fast everyday MoE
+curl -X POST http://nitrogen:5349/smart-proxy/switch -d '{"model":"smart-qwen"}'  # big, slow, smartest
+curl -X POST http://nitrogen:5349/smart-proxy/switch -d '{"model":"medium"}'      # fast everyday MoE
 curl http://nitrogen:5349/smart-proxy/status
 ```
 
