@@ -85,6 +85,24 @@ func (t *tracker) update(fn func(map[string]string)) {
 	}
 }
 
+// aliasStatus is the status clients see for the alias: loaded whenever a
+// request for it would be served without starting a load.
+func (t *tracker) aliasStatus() string {
+	if t.gate.Load() != nil {
+		return "loaded"
+	}
+	t.mu.Lock()
+	s := t.status[*t.target.Load()]
+	t.mu.Unlock()
+	switch {
+	case isUp(s):
+		return "loaded"
+	case s == "":
+		return "unloaded"
+	}
+	return s
+}
+
 func (t *tracker) snapshotStatus() (map[string]string, <-chan struct{}) {
 	t.mu.Lock()
 	defer t.mu.Unlock()

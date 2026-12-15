@@ -54,6 +54,17 @@ func (f *fakeRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		f.mu.Unlock()
 		json.NewEncoder(w).Encode(list)
+	case "/v1/models":
+		f.mu.Lock()
+		var data []map[string]any
+		for id, st := range f.status {
+			data = append(data, map[string]any{
+				"id": id, "object": "model", "owned_by": "llamacpp",
+				"status": map[string]any{"value": st, "args": []string{"--model", id}},
+			})
+		}
+		f.mu.Unlock()
+		json.NewEncoder(w).Encode(map[string]any{"object": "list", "data": data})
 	case "/models/sse":
 		ch := make(chan string, 16)
 		f.mu.Lock()
@@ -91,12 +102,17 @@ func (f *fakeRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func setup(t *testing.T, status map[string]string) (*fakeRouter, *tracker, *httptest.Server) {
 	t.Helper()
+	return setupWith(t, []string{"smart", "medium"}, status)
+}
+
+func setupWith(t *testing.T, candidates []string, status map[string]string) (*fakeRouter, *tracker, *httptest.Server) {
+	t.Helper()
 	fr := &fakeRouter{status: status}
 	router := httptest.NewServer(fr)
 	t.Cleanup(router.Close)
 
 	u, _ := url.Parse(router.URL)
-	tr := newTracker(router.URL, []string{"smart", "medium"}, "medium")
+	tr := newTracker(router.URL, candidates, "medium")
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	go tr.watch(ctx)
@@ -363,5 +379,80 @@ func TestAdminUIAndStatus(t *testing.T) {
 	}
 	if st.UpstreamPort == "" {
 		t.Fatal("expected upstream_port to be set")
+	}
+}
+
+type listedModel struct {
+	ID     string
+	Status struct {
+		Value string
+		Args  []string
+	}
+}
+
+func listModels(t *testing.T, base string) map[string]listedModel {
+	t.Helper()
+	resp, err := http.Get(base + "/v1/models")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var list struct{ Data []listedModel }
+	if err := json.NewDecoder(resp.Body).Decode(&list); err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]listedModel{}
+	for _, m := range list.Data {
+		if _, dup := out[m.ID]; dup {
+			t.Fatalf("model %q listed twice", m.ID)
+		}
+		out[m.ID] = m
+	}
+	return out
+}
+
+func TestModelListShowsAliasAsLoaded(t *testing.T) {
+	fr, tr, front := setupWith(t, []string{"smart-qwen", "medium"},
+		map[string]string{"embeddinggemma-2": "loaded", "smart-qwen": "unloaded", "medium": "loaded"})
+
+	models := listModels(t, front.URL)
+	alias := models["smart"]
+	if alias.Status.Value != "loaded" || len(alias.Status.Args) != 2 || alias.Status.Args[1] != "medium" {
+		t.Fatalf("alias entry = %+v, want medium's entry marked loaded", alias)
+	}
+	if models["smart-qwen"].Status.Value != "unloaded" || models["medium"].Status.Value != "loaded" {
+		t.Fatalf("real entries changed: %+v", models)
+	}
+
+	fr.set("medium", "unloaded")
+	waitTarget(t, tr, "medium")
+	if got := listModels(t, front.URL)["smart"].Status.Value; got != "unloaded" {
+		t.Fatalf("alias with nothing up = %q, want unloaded", got)
+	}
+
+	fr.set("smart-qwen", "loading")
+	waitTarget(t, tr, "smart-qwen")
+	if got := listModels(t, front.URL)["smart"].Status.Value; got != "loaded" {
+		t.Fatalf("alias while a candidate loads = %q, want loaded", got)
+	}
+}
+
+func TestModelListAliasReplacesNamesake(t *testing.T) {
+	_, _, front := setup(t, map[string]string{"smart": "unloaded", "medium": "loaded"})
+	if got := listModels(t, front.URL)["smart"].Status.Value; got != "loaded" {
+		t.Fatalf("alias = %q, want loaded", got)
+	}
+
+	resp, err := http.Get(front.URL + "/models")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var list modelList
+	json.NewDecoder(resp.Body).Decode(&list)
+	for _, m := range list.Data {
+		if m.ID == "smart" && m.Status.Value != "unloaded" {
+			t.Fatalf("/models changed the smart preset to %q", m.Status.Value)
+		}
 	}
 }
