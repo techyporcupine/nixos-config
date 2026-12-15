@@ -13,7 +13,13 @@ The proxy listens on port 5349, the router's former public port. The router itse
 - The model name `smart` is replaced with the name of the target model. This applies to the top-level `model` field of a JSON body and to a `model=` query parameter.
 - Parameter values listed in the param map for that target are substituted (see below).
 
-The router's management endpoints (`/models`, `/models/*` and `/v1/models`) are never modified. A `POST /models/load {"model":"smart"}` therefore still loads the router's own `smart` preset.
+The router's management endpoints (`/models` and `/models/*`) are never modified, and neither is a request to them that names `smart`. Switch models with the proxy's own endpoints (below) instead.
+
+## The model list
+
+`GET /v1/models` is the OpenAI-style list that clients read to discover models, and some of them, such as Home Assistant's `local_openai` with its "use loaded model" option, ignore any model not marked loaded. The proxy therefore adds an entry for `smart` to that list. The entry is a copy of the current target's entry, renamed to `smart`, and its status reads `loaded` whenever a request for `smart` would be served without starting a load: while a candidate is loaded, loading or sleeping, or while a switch is under way. With no candidate up, it shows the fallback's real status. Every other entry passes through unchanged.
+
+Give the alias a name that no preset uses. If a preset shares the name, the alias entry replaces it in `/v1/models`, so the list no longer shows that preset's real status, while `/models` and `/models/sse` still do. That makes the llama.cpp web UI, which reads both, disagree with itself.
 
 ## Choosing the target
 
@@ -26,7 +32,7 @@ The proxy learns model status from the router's `/models/sse` event stream and k
 Open `http://nitrogen:5349/smart-proxy/` in a browser for a one-click switcher and live view of what the router has loaded, or call the endpoints directly:
 
 ```
-curl -X POST http://nitrogen:5349/smart-proxy/switch -d '{"model":"smart"}'
+curl -X POST http://nitrogen:5349/smart-proxy/switch -d '{"model":"smart-qwen"}'
 curl -X POST http://nitrogen:5349/smart-proxy/switch -d '{"model":"medium"}'
 curl http://nitrogen:5349/smart-proxy/status
 ```
@@ -61,10 +67,10 @@ The NixOS module in `../default.nix` exposes `tp.server.llama-server.smartProxy`
 ```nix
 tp.server.llama-server.smartProxy = {
   enable = true;
-  alias = "smart";                  # default
-  candidates = ["smart" "medium"];  # preset names, most preferred first
-  fallback = null;                  # default: last candidate
-  paramMap = {};                    # see above
+  alias = "smart";                       # default
+  candidates = ["smart-qwen" "medium"];  # preset names, most preferred first
+  fallback = null;                       # default: last candidate
+  paramMap = {};                         # see above
 };
 ```
 
@@ -75,6 +81,7 @@ The binary takes `-listen`, `-upstream`, `-alias`, `-candidates`, `-fallback` an
 The proxy depends on these llama-server router behaviours. Check them after a llama.cpp update if something looks wrong.
 
 - `GET /models` returns `{"data": [{"id": ..., "status": {"value": ...}}]}`.
+- `GET /v1/models` returns the same shape, as a plain JSON object whose other fields the proxy keeps.
 - `GET /models/sse` emits `data: {"model": ..., "event": ..., "data": {"status": ...}}` lines. The proxy reads the events `status_change`, `model_status`, `model_remove` and `models_reload`.
 - Status values are `loaded`, `loading`, `sleeping` and `unloaded`.
 - `POST /models/load` and `POST /models/unload` take `{"model": ...}` and return before the load or unload finishes.

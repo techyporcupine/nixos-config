@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -46,27 +47,101 @@ type proxy struct {
 func newProxy(upstream *url.URL, alias string, t *tracker, params paramMap) *proxy {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.MaxIdleConnsPerHost = 64
-	return &proxy{
+	p := &proxy{
 		alias:        alias,
 		aliasQuoted:  []byte(strconv.Quote(alias)),
 		upstreamPort: upstream.Port(),
 		tracker:      t,
 		params:       params,
-		rp: &httputil.ReverseProxy{
-			Rewrite: func(r *httputil.ProxyRequest) {
-				r.SetURL(upstream)
-				r.Out.Host = r.In.Host
-			},
-			Transport:     transport,
-			FlushInterval: -1, // stream tokens as they arrive
-		},
 	}
+	p.rp = &httputil.ReverseProxy{
+		Rewrite: func(r *httputil.ProxyRequest) {
+			r.SetURL(upstream)
+			r.Out.Host = r.In.Host
+			if isModelList(r.In) {
+				// Ask for plain JSON so the list can be edited.
+				r.Out.Header.Del("Accept-Encoding")
+			}
+		},
+		ModifyResponse: p.listAlias,
+		Transport:      transport,
+		FlushInterval:  -1, // stream tokens as they arrive
+	}
+	return p
 }
 
-// The router's own model management endpoints always pass through verbatim,
-// so loading or unloading the alias's namesake preset still works.
+// The router's own model management endpoints pass through without alias
+// rewriting, so loading or unloading a preset by name still works.
 func isManagementPath(path string) bool {
 	return path == "/models" || strings.HasPrefix(path, "/models/") || path == "/v1/models"
+}
+
+func isModelList(r *http.Request) bool {
+	return r.Method == http.MethodGet && r.URL.Path == "/v1/models"
+}
+
+// listAlias adds the alias to the OpenAI-style model list, so clients that
+// only request loaded models see it as available.
+func (p *proxy) listAlias(resp *http.Response) error {
+	if !isModelList(resp.Request) || resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Encoding") != "" {
+		return nil
+	}
+	body, err := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if err != nil {
+		return err
+	}
+	if out, err := p.withAliasEntry(body); err != nil {
+		log.Printf("left /v1/models unchanged: %v", err)
+	} else {
+		body = out
+	}
+	resp.Body = io.NopCloser(bytes.NewReader(body))
+	resp.ContentLength = int64(len(body))
+	resp.Header.Set("Content-Length", strconv.Itoa(len(body)))
+	return nil
+}
+
+// withAliasEntry appends an entry for the alias, copied from its current
+// target's entry, and drops any upstream entry of the same name.
+func (p *proxy) withAliasEntry(body []byte) ([]byte, error) {
+	var list map[string]json.RawMessage
+	if err := json.Unmarshal(body, &list); err != nil {
+		return nil, err
+	}
+	var models []map[string]json.RawMessage
+	if err := json.Unmarshal(list["data"], &models); err != nil {
+		return nil, fmt.Errorf("data: %w", err)
+	}
+	target := *p.tracker.target.Load()
+	entry := map[string]json.RawMessage{
+		"object":   json.RawMessage(`"model"`),
+		"owned_by": json.RawMessage(`"llamacpp"`),
+	}
+	kept := models[:0]
+	for _, m := range models {
+		var id string
+		json.Unmarshal(m["id"], &id)
+		if id == target {
+			entry = maps.Clone(m)
+		}
+		if id != p.alias {
+			kept = append(kept, m)
+		}
+	}
+
+	status := map[string]json.RawMessage{}
+	json.Unmarshal(entry["status"], &status)
+	status["value"], _ = json.Marshal(p.tracker.aliasStatus())
+	var err error
+	if entry["status"], err = marshal(status); err != nil {
+		return nil, err
+	}
+	entry["id"], _ = json.Marshal(p.alias)
+	if list["data"], err = marshal(append(kept, entry)); err != nil {
+		return nil, err
+	}
+	return marshal(list)
 }
 
 func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
