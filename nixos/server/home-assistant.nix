@@ -34,9 +34,19 @@ in {
           "--pull=newer"
         ];
       };
+      rtlamr2mqtt = {
+        image = "docker.io/allangood/rtlamr2mqtt:latest";
+        autoStart = true;
+        volumes = ["/home/${config.tp.username}/rtlamr/rtlamr2mqtt.yaml:/etc/rtlamr2mqtt.yaml:ro"];
+        extraOptions = [
+          "--device=/dev/bus/usb"
+          "--pull=newer"
+        ];
+      };
     };
     systemd.tmpfiles.rules = [
       "d /home/${config.tp.username}/voice-support 0755 root root -"
+      "d /home/${config.tp.username}/rtlamr 0755 root root -"
     ];
     environment.systemPackages = with pkgs; [
       net-snmp
