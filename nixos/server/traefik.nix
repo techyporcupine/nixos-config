@@ -33,14 +33,14 @@ in {
         };
         entryPoints = {
           web = {
-            address = ":80";
+            address = "10.15.0.5:80";
             http.redirections.entryPoint = {
               to = "websecure";
               scheme = "https";
             };
           };
           websecure = {
-            address = ":443";
+            address = "10.15.0.5:443";
             transport.respondingTimeouts.readTimeout = 0;
             forwardedHeaders.insecure = true;
           };
