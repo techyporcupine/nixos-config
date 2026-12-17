@@ -44,7 +44,7 @@ in {
         ];
       };
       rethink = {
-        image = "ghcr.io/anszom/rethink:dev";
+        image = "rethink:local";
         autoStart = true;
         ports = [
           "10.15.0.128:443:443" # ThinQ2 HTTPS provisioning
@@ -55,7 +55,8 @@ in {
           "/home/${config.tp.username}/rethink:/app/data"
         ];
         extraOptions = [
-          "--pull=newer"
+          #"--pull=newer"
+          "--pull=never"
         ];
       };
     };
