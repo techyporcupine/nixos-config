@@ -43,10 +43,26 @@ in {
           "--pull=newer"
         ];
       };
+      rethink = {
+        image = "ghcr.io/anszom/rethink:dev";
+        autoStart = true;
+        ports = [
+          "10.15.0.128:443:443" # ThinQ2 HTTPS provisioning
+          "10.15.0.128:8883:8883" # ThinQ2 MQTTS (steady-state data)
+          "10.15.0.128:44401:44401" # management (optional)
+        ];
+        volumes = [
+          "/home/${config.tp.username}/rethink:/app/data"
+        ];
+        extraOptions = [
+          "--pull=newer"
+        ];
+      };
     };
     systemd.tmpfiles.rules = [
       "d /home/${config.tp.username}/voice-support 0755 root root -"
       "d /home/${config.tp.username}/rtlamr 0755 root root -"
+      "d /home/${config.tp.username}/rethink 0755 ${config.tp.username} ${config.tp.username} -"
     ];
     environment.systemPackages = with pkgs; [
       net-snmp
