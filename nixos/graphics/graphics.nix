@@ -34,8 +34,6 @@ in {
             esbenp.prettier-vscode
             kamadorueda.alejandra
             continue.continue
-            github.copilot
-            github.copilot-chat
           ]
           ++ pkgs.vscode-utils.extensionsFromVscodeMarketplace [
             {
