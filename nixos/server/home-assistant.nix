@@ -47,9 +47,9 @@ in {
         image = "rethink:local";
         autoStart = true;
         ports = [
-          "10.15.0.128:443:443" # ThinQ2 HTTPS provisioning
-          "10.15.0.128:8883:8883" # ThinQ2 MQTTS (steady-state data)
-          "10.15.0.128:44401:44401" # management (optional)
+          "10.15.16.41:443:443" # ThinQ2 HTTPS provisioning
+          "10.15.16.41:8883:8883" # ThinQ2 MQTTS (steady-state data)
+          "10.15.16.41:44401:44401" # management (optional)
         ];
         volumes = [
           "/home/${config.tp.username}/rethink:/app/data"
