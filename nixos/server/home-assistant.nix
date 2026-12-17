@@ -101,7 +101,8 @@ in {
           8091
           # Matter
           5540
-
+          # Schluter
+          9533
           # Temp ports
           8124
           10900 # voice-support
@@ -113,21 +114,21 @@ in {
           5540
         ];
       };
-      interfaces."vlan124" = {
-        allowedTCPPorts = [
-          # Homekit
-          51827
-          # Matter
-          8482
-          5540
-        ];
-        allowedUDPPorts = [
-          # Homekit
-          5353
-          # Matter
-          5540
-        ];
-      };
+      #interfaces."vlan124" = {
+      #  allowedTCPPorts = [
+      #    # Homekit
+      #    51827
+      #    # Matter
+      #    8482
+      #    5540
+      #  ];
+      #  allowedUDPPorts = [
+      #    # Homekit
+      #    5353
+      #    # Matter
+      #    5540
+      #  ];
+      #};
     };
   };
 }
