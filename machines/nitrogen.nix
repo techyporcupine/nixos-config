@@ -115,6 +115,13 @@
     };
   };
 
+  # Cap HIP hardware compute queues per llama-server child so four resident models
+  # plus Kokoro and Frigate stay below the MI50's 24-queue KFD limit (20/24).
+  # Exceeding 24 queues triggers runlist oversubscription and pins the GPU at 100% / 50W idle.
+  systemd.user.services.llama-server.environment = {
+    GPU_MAX_HW_QUEUES = "2";
+  };
+
   # Hardware-parameterized LLM packages
   # Dual GPU: NVIDIA RTX 3080 Ti (sm_86) + AMD Instinct MI50 (gfx906)
   # Uses dynamic backend loading (GGML_BACKEND_DL) for runtime GPU selection
