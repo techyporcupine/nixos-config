@@ -61,5 +61,19 @@ in {
           };
       };
     };
+
+    services.traefik.dynamicConfigOptions.http = {
+      routers = {
+        fesnyng = {
+          rule = "Host(`fesnyng.local.cb-tech.me`)";
+          service = "fesnyng";
+          entrypoints = ["websecure"];
+          middlewares = ["internal-whitelist"];
+          tls.domains = [{main = "local.cb-tech.me";} {sans = ["*.local.cb-tech.me"];}];
+          tls.certResolver = "cloudflare";
+        };
+      };
+      services.fesnyng = {loadBalancer.servers = [{url = "http://127.0.0.1:${toString cfg.port}";}];};
+    };
   };
 }
