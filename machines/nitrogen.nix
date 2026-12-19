@@ -76,16 +76,20 @@
       in {
         enable = true;
         candidates = ["smart-glimmer" "smart-qwen" "smart-pi" "smart-pi-think" "inkling" "medium"];
-        # Muse Glimmer 1.5's template only accepts low, medium, high, and xhigh; thinking cannot be turned off.
+        # Muse Glimmer 1.5's template only accepts low, medium, high, and xhigh. The server turns thinking off for
+        # none and off in the request body, but passes a template kwarg straight to the template, which rejects it.
         paramMap."smart-glimmer" = let
           efforts = {
-            none = "low";
-            off = "low";
             minimal = "low";
             max = "xhigh";
           };
         in {
-          "chat_template_kwargs.reasoning_effort" = efforts;
+          "chat_template_kwargs.reasoning_effort" =
+            efforts
+            // {
+              none = "low";
+              off = "low";
+            };
           reasoning_effort = efforts;
           "reasoning.effort" = efforts;
         };
