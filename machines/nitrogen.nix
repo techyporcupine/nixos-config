@@ -75,7 +75,20 @@
         };
       in {
         enable = true;
-        candidates = ["smart-qwen" "smart-pi" "smart-pi-think" "inkling" "medium"];
+        candidates = ["smart-glimmer" "smart-qwen" "smart-pi" "smart-pi-think" "inkling" "medium"];
+        # Muse Glimmer 1.5's template only accepts low, medium, high, and xhigh; thinking cannot be turned off.
+        paramMap."smart-glimmer" = let
+          efforts = {
+            none = "low";
+            off = "low";
+            minimal = "low";
+            max = "xhigh";
+          };
+        in {
+          "chat_template_kwargs.reasoning_effort" = efforts;
+          reasoning_effort = efforts;
+          "reasoning.effort" = efforts;
+        };
         paramMap."smart-qwen" = qwen38ParamMap;
         # smart-pi is RL-trained with thinking disabled; keep clients from turning it back on.
         paramMap."smart-pi" = {
