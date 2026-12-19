@@ -81,6 +81,8 @@ in {
       description = "llama-server router for managing llama.cpp models";
       after = ["network.target"];
       wantedBy = ["default.target"];
+      # mtmd decodes video input by running ffprobe and ffmpeg from PATH.
+      path = [pkgs.ffmpeg-headless];
       serviceConfig = {
         Type = "simple";
         ExecStart = "${cfg.package}/bin/llama-server --models-preset %E/llama-cpp/models.ini --host 0.0.0.0 --port ${toString (
