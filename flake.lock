@@ -264,11 +264,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797540621,
-        "narHash": "sha256-TGLiRfu/03EO4wjLbA6+2WFZV57X+ChB3Wtbd/EGn7U=",
+        "lastModified": 1797692856,
+        "narHash": "sha256-NazC/9QHptcWDSXxnCwGal6uPOQoruKKz0aHEJ7Ao6c=",
         "owner": "bowmanjd",
         "repo": "franken-llama",
-        "rev": "f9588d77b982b6145dd080d006ef2ec8bf50296c",
+        "rev": "3070506649264cec1e2e7d3d9f9c6025cb8cbc9f",
         "type": "github"
       },
       "original": {
@@ -741,16 +741,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1797514759,
-        "narHash": "sha256-KOlk51DCF6CviScJAo2WELMVSXSQ84Atc68xJu6LXuY=",
+        "lastModified": 1797685415,
+        "narHash": "sha256-pRwsLEK8dWVb/Bgeldo9FvSZT3Wq4Df8/EQ84Shnzdg=",
         "owner": "ggml-org",
         "repo": "llama.cpp",
-        "rev": "0c93da0d76cbbb62489684e048407cfeff73bd31",
+        "rev": "075e6c75d97b12089026c8cfa78256ae3ba183da",
         "type": "github"
       },
       "original": {
         "owner": "ggml-org",
-        "ref": "b13435",
+        "ref": "b13517",
         "repo": "llama.cpp",
         "type": "github"
       }
