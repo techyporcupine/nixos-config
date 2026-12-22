@@ -96,6 +96,7 @@
     n8n.enable = false;
     searxng.enable = true;
     fesnyng.enable = true;
+    paseo-relay.enable = true;
   };
 
   tp.rtl-sdr.enable = true;

@@ -49,6 +49,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # AI coding tools (supplies the static Paseo web UI served alongside paseo-relay)
+    nix-ai-tools = {
+      url = "github:numtide/nix-ai-tools";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Kokoro TTS standalone flake
     kokoro-flake = {
       url = "github:bowmanjd/kokoro-flake";
