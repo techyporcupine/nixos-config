@@ -35,12 +35,17 @@ in {
           "https://cache.nixos.org"
           "https://hyprland.cachix.org"
           "https://ai.cachix.org"
+          "https://cache.numtide.com"
         ];
 
         # Binary caches for Hyprland and AI packages (speeds up builds)
-        trusted-substituters = ["https://hyprland.cachix.org" "https://ai.cachix.org"];
+        trusted-substituters = ["https://hyprland.cachix.org" "https://ai.cachix.org" "https://cache.numtide.com"];
         # Public keys to verify binary cache signatures (security)
-        trusted-public-keys = ["hyprland.cachix.org-1:a7pgxzMz7+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc=" "ai.cachix.org-1:N9dzRK+alWwoKXQlnn0H6aUx0lU/mspIoz8hMvGvbbc="];
+        trusted-public-keys = [
+          "hyprland.cachix.org-1:a7pgxzMz7+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc="
+          "ai.cachix.org-1:N9dzRK+alWwoKXQlnn0H6aUx0lU/mspIoz8hMvGvbbc="
+          "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
+        ];
       };
     };
 
