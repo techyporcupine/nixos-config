@@ -90,28 +90,6 @@ in {
       services.z2m = {loadBalancer.servers = [{url = "http://localhost:8091";}];};
     };
     # All the fun networking config
-    systemd.network.networks."30-vlan16-iot" = {
-      # Blocking routes and dns on vlan16 so routing issues dont happen.
-      matchConfig.Name = "ens19";
-      networkConfig.DHCP = "ipv4";
-      dhcpV4Config = {
-        UseRoutes = false;
-        UseDNS = false;
-      };
-    };
-    systemd.network.networks."40-vlan8-thread" = {
-      # Set up v108 so it only does v6 routing (gonna be used for Thread)
-      matchConfig.Name = "ens20";
-      networkConfig = {
-        DHCP = "no";
-        IPv6AcceptRA = true;
-        LinkLocalAddressing = "ipv6";
-      };
-      ipv6AcceptRAConfig = {
-        UseGateway = false; # prevents a second IPv6 default route
-        UseDNS = false;
-      };
-    };
     boot.kernel.sysctl = {
       "net.ipv6.conf.ens20.accept_ra" = 2;
       "net.ipv6.conf.ens20.accept_ra_rt_info_max_plen" = 64;
