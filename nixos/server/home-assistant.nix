@@ -112,7 +112,11 @@ in {
         UseDNS = false;
       };
     };
-
+    boot.kernel.sysctl = {
+      "net.ipv6.conf.ens20.accept_ra" = 2;
+      "net.ipv6.conf.ens20.accept_ra_rt_info_max_plen" = 64;
+      "net.ipv6.conf.ens20.accept_ra_defrtr" = 0;
+    };
     networking.firewall = {
       allowedTCPPorts = [
         1883
