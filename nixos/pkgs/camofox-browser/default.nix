@@ -32,6 +32,7 @@ buildNpmPackage rec {
   # than the display. Starting the browser on the first request instead of at
   # boot keeps unused instances small.
   postPatch = ''
+    cp ${./health-probe.js} lib/health-probe.js
     substituteInPlace server.js \
       --replace-fail '        humanize: true,
             enable_cache: true,' '        window: process.env.CAMOFOX_WINDOW ? process.env.CAMOFOX_WINDOW.split("x").map(Number) : undefined,
