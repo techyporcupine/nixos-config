@@ -49,6 +49,19 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Prebuilt Camoufox browser for tp.server.camofox. Used as plain source to
+    # avoid locking its many other inputs.
+    camoufox-nix = {
+      url = "github:maximoffua/camoufox-nix";
+      flake = false;
+    };
+
+    # AI coding tools (supplies the static Paseo web UI served alongside paseo-relay)
+    nix-ai-tools = {
+      url = "github:numtide/nix-ai-tools";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Kokoro TTS standalone flake
     kokoro-flake = {
       url = "github:bowmanjd/kokoro-flake";

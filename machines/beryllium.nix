@@ -30,6 +30,9 @@
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDZ1/7R6qhhedFd8aaIH1wWKcN/QlqIz03DHpbXYV+LX leash-work-beryllium"
   ];
 
+  # Can view and control the camofox browsers over VNC
+  users.users.beryllium.extraGroups = ["camofox"];
+
   # Boot & disks
   tp.disks = {
     enable = true;
@@ -96,6 +99,8 @@
     n8n.enable = false;
     searxng.enable = true;
     fesnyng.enable = true;
+    paseo-relay.enable = true;
+    camofox.enable = true;
   };
 
   tp.rtl-sdr.enable = true;
