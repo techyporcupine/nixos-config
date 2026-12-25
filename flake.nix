@@ -4,7 +4,8 @@
   # Dependencies: package sources, modules, and overlays
   inputs = {
     # Main package repository (unstable channel)
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+    #nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+    nixpkgs.url = "github:nixos/nixpkgs/1e69be93f90631933f1b6cb823bc985c152d2575";
     # Additional package channels for stable/testing packages
     nixpkgs-stable.url = "github:nixos/nixpkgs/nixos-25.11";
     nixpkgs-staging.url = "github:nixos/nixpkgs/staging-next";
