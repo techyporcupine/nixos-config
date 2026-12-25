@@ -62,6 +62,22 @@
         "type": "github"
       }
     },
+    "camoufox-nix": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1793620785,
+        "narHash": "sha256-GfXa5xd9t2I5unLzsE4Doc2GK/44gGUCEZUZ3V8syHE=",
+        "owner": "maximoffua",
+        "repo": "camoufox-nix",
+        "rev": "3545103b593413600b7933538a75728c073472da",
+        "type": "github"
+      },
+      "original": {
+        "owner": "maximoffua",
+        "repo": "camoufox-nix",
+        "type": "github"
+      }
+    },
     "catppuccin": {
       "inputs": {
         "nixpkgs": "nixpkgs"
@@ -1051,6 +1067,7 @@
     },
     "root": {
       "inputs": {
+        "camoufox-nix": "camoufox-nix",
         "catppuccin": "catppuccin",
         "disko": "disko",
         "fesnyng": "fesnyng",

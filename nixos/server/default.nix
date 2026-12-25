@@ -22,5 +22,6 @@
     ./searxng.nix
     ./fesnyng.nix
     ./paseo-relay.nix
+    ./camofox.nix
   ];
 }
