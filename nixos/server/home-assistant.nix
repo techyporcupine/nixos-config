@@ -89,6 +89,17 @@ in {
       services.homeassistant = {loadBalancer.servers = [{url = "http://localhost:8124";}];};
       services.z2m = {loadBalancer.servers = [{url = "http://localhost:8091";}];};
     };
+    # All the fun networking config
+    systemd.network.networks."30-vlan16-iot" = {
+      # Blocking routes and dns on vlan16 so routing issues dont happen.
+      matchConfig.Name = "ens19";
+      networkConfig.DHCP = "ipv4";
+      dhcpV4Config = {
+        UseRoutes = false;
+        UseDNS = false;
+      };
+    };
+
     networking.firewall = {
       allowedTCPPorts = [
         1883
