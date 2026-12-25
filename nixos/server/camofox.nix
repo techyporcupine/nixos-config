@@ -103,7 +103,8 @@ in {
               Group = "camofox";
               RuntimeDirectory = name n;
               RuntimeDirectoryMode = "0750";
-              ReadWritePaths = ["/tmp/.X11-unix"];
+              # The display socket and its lock file
+              ReadWritePaths = ["/tmp"];
               ExecStart = lib.concatStringsSep " " [
                 "${pkgs.tigervnc}/bin/Xvnc ${display n}"
                 "-auth ${runDir n}/xauthority"

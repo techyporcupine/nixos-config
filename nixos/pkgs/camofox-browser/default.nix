@@ -50,9 +50,10 @@ buildNpmPackage rec {
     find node_modules/better-sqlite3/prebuilds -type f ! -name 'linux-*.node' -delete
 
     app=$out/lib/camofox-browser
-    mkdir -p $app/plugins/external-display
+    mkdir -p $app/plugins/external-display $app/mcp
     cp -r LICENSE package.json openapi.json server.js lib node_modules $app/
     cp -r plugins/persistence $app/plugins/
+    cp -r mcp/lib $app/mcp/ # imported by the persistence plugin
     cp ${./external-display.js} $app/plugins/external-display/index.js
     echo '${builtins.toJSON {
       plugins = {
@@ -68,6 +69,16 @@ buildNpmPackage rec {
       --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [libglvnd]}
 
     runHook postInstall
+  '';
+
+  # The server only logs a plugin that fails to load, then runs without it
+  doInstallCheck = true;
+  installCheckPhase = ''
+    runHook preInstallCheck
+    for plugin in $out/lib/camofox-browser/plugins/*/index.js; do
+      ${lib.getExe nodejs_24} --input-type=module -e "await import('$plugin')"
+    done
+    runHook postInstallCheck
   '';
 
   meta = {
