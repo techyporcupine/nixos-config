@@ -99,6 +99,19 @@ in {
         UseDNS = false;
       };
     };
+    systemd.network.networks."40-vlan8-thread" = {
+      # Set up v108 so it only does v6 routing (gonna be used for Thread)
+      matchConfig.Name = "ens20";
+      networkConfig = {
+        DHCP = "no";
+        IPv6AcceptRA = true;
+        LinkLocalAddressing = "ipv6";
+      };
+      ipv6AcceptRAConfig = {
+        UseGateway = false; # prevents a second IPv6 default route
+        UseDNS = false;
+      };
+    };
 
     networking.firewall = {
       allowedTCPPorts = [
