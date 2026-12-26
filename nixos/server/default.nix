@@ -21,6 +21,8 @@
     ./n8n.nix
     ./searxng.nix
     ./fesnyng.nix
+    ./oblivigate.nix
+    ./attache.nix
     ./paseo-relay.nix
     ./camofox.nix
   ];

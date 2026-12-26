@@ -81,7 +81,8 @@
     home-assistant.enable = true;
     unifi.enable = true;
     immich.enable = true;
-    backups.client.enable = true;
+    # Retired in favor of Proxmox's nightly OffSitePBS root-disk snapshot (via qemu-guest-agent)
+    backups.client.enable = false;
     jellyfin.enable = true;
     beszel = {
       server.enable = true;
@@ -99,6 +100,8 @@
     n8n.enable = false;
     searxng.enable = true;
     fesnyng.enable = true;
+    oblivigate.enable = true;
+    attache.enable = true;
     paseo-relay.enable = true;
     camofox.enable = true;
   };
