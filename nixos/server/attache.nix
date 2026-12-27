@@ -281,7 +281,7 @@ in {
         attache.extraGroups = ["lake"] ++ lib.optionals camofoxCfg.enable ["camofox"];
       }
       // lib.optionalAttrs (config.tp.username != null) {
-        ${config.tp.username}.extraGroups = ["lake"];
+        ${config.tp.username}.extraGroups = ["lake" "attache"];
       };
 
     systemd.services.attache = {
