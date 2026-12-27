@@ -67,6 +67,8 @@ in {
               "/api/services/assist_satellite/start_conversation"
               "/api/services/select/select_option"
               "/api/services/script/attache_end_listening"
+              # Phones with the Home Assistant app. Paths match by prefix.
+              "/api/services/notify/mobile_app_"
             ];
           }
         ];
