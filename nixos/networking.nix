@@ -24,6 +24,7 @@ in {
       enable = true;
       # Enable mDNS name resolution in NSS (allows resolving .local addresses)
       nssmdns4 = true;
+      nssmdns6 = true;
       # Open firewall for mDNS traffic (UDP port 5353)
       openFirewall = true;
     };
