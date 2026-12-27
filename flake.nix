@@ -50,6 +50,18 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Credential-injecting HTTPS proxy (beryllium)
+    oblivigate = {
+      url = "github:bowmanjd/oblivigate";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # Standalone Go gateway and web chat application for pi --mode rpc (beryllium)
+    attache = {
+      url = "github:bowmanjd/attache";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Prebuilt Camoufox browser for tp.server.camofox. Used as plain source to
     # avoid locking its many other inputs.
     camoufox-nix = {
@@ -166,6 +178,8 @@
       inputs.catppuccin.nixosModules.catppuccin
       inputs.franken-llama.nixosModules.default
       inputs.fesnyng.nixosModules.default
+      inputs.oblivigate.nixosModules.default
+      inputs.attache.nixosModules.default
       inputs.kokoro-flake.nixosModules.default
     ];
 
