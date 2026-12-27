@@ -178,12 +178,6 @@ in {
               supports_images = true;
               reasoning = true;
               context_window = 131072;
-              thinking_map = {
-                quick = "low";
-                normal = "medium";
-                deep = "high";
-                off = "off";
-              };
             }
             {
               alias = "smart-pi-think";
@@ -196,12 +190,6 @@ in {
               supports_images = false;
               reasoning = true;
               context_window = 131072;
-              thinking_map = {
-                quick = "low";
-                normal = "medium";
-                deep = "high";
-                off = "off";
-              };
               provider_thinking_map = {
                 off = "none";
               };
@@ -220,9 +208,6 @@ in {
               supports_images = false;
               reasoning = false;
               context_window = 131072;
-              thinking_map = {
-                normal = "off";
-              };
             }
             {
               alias = "smart-glimmer";
@@ -235,12 +220,6 @@ in {
               supports_images = true;
               reasoning = true;
               context_window = 131072;
-              thinking_map = {
-                quick = "low";
-                normal = "medium";
-                deep = "high";
-                off = "off";
-              };
             }
             {
               alias = "fast";
@@ -252,9 +231,6 @@ in {
               supports_images = false;
               reasoning = false;
               context_window = 131072;
-              thinking_map = {
-                normal = "off";
-              };
             }
           ];
         };
