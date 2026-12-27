@@ -66,6 +66,7 @@ in {
               "/api/services/assist_satellite/announce"
               "/api/services/assist_satellite/start_conversation"
               "/api/services/select/select_option"
+              "/api/services/script/attache_end_listening"
             ];
           }
         ];
@@ -254,6 +255,7 @@ in {
 
         voice = {
           token_env = "ATTACHE_HA_VOICE_TOKEN";
+          end_listening_script = "script.attache_end_listening";
           proxy_url = "http://127.0.0.1:${toString oblivigatePort}";
           proxy_token_file = "/run/oblivigate/tokens/attache-gateway";
           model_swap_delay = "3s";
