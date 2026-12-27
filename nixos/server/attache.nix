@@ -11,6 +11,7 @@
   oblivigatePort = config.services.oblivigate.proxyPort;
   fesnyngPort = config.tp.server.fesnyng.port;
   noProxyList = "localhost,127.0.0.1,::1,10.15.0.11";
+  promptsDir = "/run/attache-prompts";
 in {
   options.tp.server.attache = {
     enable = lib.mkEnableOption "Attaché household AI agent gateway and web chat application";
@@ -38,6 +39,12 @@ in {
       type = lib.types.str;
       default = "attache";
       description = "Authentik OpenID Connect client ID for Attaché.";
+    };
+    promptsSource = lib.mkOption {
+      type = lib.types.str;
+      default = "${config.users.users.${config.tp.username}.home}/nixos-config/nixos/server/attache-prompts";
+      defaultText = lib.literalMD "`nixos/server/attache-prompts` in the main user's `~/nixos-config` checkout";
+      description = "Directory of prompt files on the host. Edits apply without a rebuild.";
     };
   };
 
@@ -102,6 +109,7 @@ in {
         listen = "127.0.0.1:${toString cfg.port}";
         external_url = "https://${cfg.host}";
         state_dir = "/var/lib/attache";
+        prompts_dir = promptsDir;
 
         oidc = {
           issuer_url = cfg.oidcIssuerUrl;
@@ -296,6 +304,9 @@ in {
       serviceConfig = {
         LoadCredential = "members.json:/var/secrets/attache-members.json";
         ReadWritePaths = ["/var/lib/attache" "/srv/lake"];
+        # A bind mount, because the attache user cannot follow a symlink into a private home directory.
+        # The leading "-" lets Attaché start with its default prompts if the checkout is missing.
+        BindReadOnlyPaths = ["-${cfg.promptsSource}:${promptsDir}"];
       };
     };
 
