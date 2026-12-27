@@ -46,7 +46,6 @@ in {
       })
       zed-editor
       chromium
-      super-slicer-beta
       prusa-slicer
       libreoffice-stable
       audacity
@@ -63,7 +62,7 @@ in {
     # FONTS CONFIG
     fonts.packages = with pkgs; [
       rPackages.fontawesome
-      iosevka
+      stable.iosevka
       inconsolata
       roboto-mono
       nerd-fonts.fira-code

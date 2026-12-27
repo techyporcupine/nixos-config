@@ -28,6 +28,11 @@ in {
       openFirewall = true;
     };
 
+    # fix nscd so it doesn't get stopped. Potentially move to systemd-resolved to fix for sure?
+    systemd.services.nscd.unitConfig = {
+      StartLimitIntervalSec = 0;
+    };
+
     # Workaround for nixpkgs#554650: the unit's sandbox lacks CAP_DAC_OVERRIDE,
     # so avahi cannot unlink its own stale PID file after an unclean stop and
     # then fails forever on "File exists". The "+" prefix runs this rm with

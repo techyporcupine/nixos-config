@@ -22,7 +22,7 @@ in {
       pkgs.gqrx
       pkgs.gnuradio
       pkgs.noaa-apt
-      pkgs.stable.gpredict
+      pkgs.gpredict
       pkgs.gqrx
       #pkgs.master.rtl_433
       pkgs.rtlamr

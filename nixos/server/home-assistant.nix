@@ -89,6 +89,12 @@ in {
       services.homeassistant = {loadBalancer.servers = [{url = "http://localhost:8124";}];};
       services.z2m = {loadBalancer.servers = [{url = "http://localhost:8091";}];};
     };
+    # All the fun networking config
+    boot.kernel.sysctl = {
+      "net.ipv6.conf.ens20.accept_ra" = 2;
+      "net.ipv6.conf.ens20.accept_ra_rt_info_max_plen" = 64;
+      "net.ipv6.conf.ens20.accept_ra_defrtr" = 0;
+    };
     networking.firewall = {
       allowedTCPPorts = [
         1883
