@@ -6,6 +6,8 @@
   ...
 }: let
   cfg = config.tp.server.attache;
+  camofoxCfg = config.tp.server.camofox;
+  camofoxUnits = map (n: "camofox-${toString n}.service") (lib.genList (i: i + 1) camofoxCfg.instances);
   oblivigatePort = config.services.oblivigate.proxyPort;
   fesnyngPort = config.tp.server.fesnyng.port;
   noProxyList = "localhost,127.0.0.1,::1,10.15.0.11";
@@ -84,7 +86,10 @@ in {
     services.attache = {
       enable = true;
       # Must define ATTACHE_OIDC_CLIENT_SECRET (and ATTACHE_HA_VOICE_TOKEN) as 0600 root:root.
-      environmentFile = "/var/secrets/attache-env";
+      # When camofox is enabled, also load its environment file for CAMOFOX_ACCESS_KEY (stripped before spawning pi).
+      environmentFile =
+        ["/var/secrets/attache-env"]
+        ++ lib.optionals camofoxCfg.enable [camofoxCfg.environmentFile];
       extraPath = [
         inputs.nix-ai-tools.packages.${pkgs.stdenv.hostPlatform.system}.pi
         pkgs.bubblewrap
@@ -280,6 +285,16 @@ in {
           url = "http://127.0.0.1:${toString fesnyngPort}";
           mode = "tavily";
         };
+      }
+      // lib.optionalAttrs camofoxCfg.enable {
+        browser = {
+          access_key_env = "CAMOFOX_ACCESS_KEY";
+          # camofox instance N listens on camofoxCfg.basePort + N; Attaché uses base_port + instance - 1.
+          base_port = camofoxCfg.basePort + 1;
+          vnc_socket_template = "/run/camofox-{instance}/vnc.sock";
+          drive_disconnect_expiry = "5m";
+          keep_alive_interval = "60s";
+        };
       };
     };
 
@@ -287,14 +302,14 @@ in {
     users.groups.lake = {};
     users.users =
       {
-        attache.extraGroups = ["lake"];
+        attache.extraGroups = ["lake"] ++ lib.optionals camofoxCfg.enable ["camofox"];
       }
       // lib.optionalAttrs (config.tp.username != null) {
         ${config.tp.username}.extraGroups = ["lake"];
       };
 
     systemd.services.attache = {
-      after = ["oblivigate.service"];
+      after = ["oblivigate.service"] ++ lib.optionals camofoxCfg.enable camofoxUnits;
       wants = ["oblivigate.service"];
       unitConfig.RequiresMountsFor = "/srv/lake";
       environment = {
