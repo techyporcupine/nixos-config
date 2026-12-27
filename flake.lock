@@ -33,6 +33,26 @@
         "type": "github"
       }
     },
+    "attache": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798340888,
+        "narHash": "sha256-wk1+G1FTTjZUpTY4aGoI97HDWJ4Dv5QppRukHacA9hU=",
+        "owner": "bowmanjd",
+        "repo": "attache",
+        "rev": "daf044b2594145202f5dcd30d8defb1851a69c79",
+        "type": "github"
+      },
+      "original": {
+        "owner": "bowmanjd",
+        "repo": "attache",
+        "type": "github"
+      }
+    },
     "bun2nix": {
       "inputs": {
         "flake-parts": [
@@ -1038,6 +1058,26 @@
         "type": "github"
       }
     },
+    "oblivigate": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798303625,
+        "narHash": "sha256-9779qVTVGelFvkOXZmseUM+XvlDYPGKIAnstarK2mmE=",
+        "owner": "bowmanjd",
+        "repo": "oblivigate",
+        "rev": "01ba3f9c7e6cac3d9fe17e7b9d72c27dc3866358",
+        "type": "github"
+      },
+      "original": {
+        "owner": "bowmanjd",
+        "repo": "oblivigate",
+        "type": "github"
+      }
+    },
     "pre-commit-hooks-nix": {
       "inputs": {
         "flake-compat": [
@@ -1067,6 +1107,7 @@
     },
     "root": {
       "inputs": {
+        "attache": "attache",
         "camoufox-nix": "camoufox-nix",
         "catppuccin": "catppuccin",
         "disko": "disko",
@@ -1087,6 +1128,7 @@
         "nixpkgs-staging": "nixpkgs-staging",
         "nixpkgs-torch": "nixpkgs-torch",
         "nixpkgs-tp": "nixpkgs-tp",
+        "oblivigate": "oblivigate",
         "swayfx": "swayfx",
         "waybar": "waybar"
       }
