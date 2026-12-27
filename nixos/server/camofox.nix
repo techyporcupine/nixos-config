@@ -116,6 +116,8 @@ in {
                 "-SecurityTypes None"
                 "-AlwaysShared"
                 "-AcceptSetDesktopSize=0"
+                # Share only copied text, not text that is merely selected
+                "-SendPrimary=0"
               ];
               Restart = "always";
               RestartSec = 2;
