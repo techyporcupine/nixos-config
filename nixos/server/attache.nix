@@ -12,6 +12,42 @@
   fesnyngPort = config.tp.server.fesnyng.port;
   noProxyList = "localhost,127.0.0.1,::1,10.15.0.11";
   promptsDir = "/run/attache-prompts";
+  scriptsDir = "/var/cache/attache-scripts";
+
+  # What Atty's scripts can use. Common libraries are here so that fewer have to be downloaded.
+  scriptTools = [
+    (pkgs.python3.withPackages (ps: [
+      ps.beautifulsoup4
+      ps.icalendar
+      ps.lxml
+      ps.openpyxl
+      ps.pip
+      ps.pypdf
+      ps.python-dateutil
+      ps.pyyaml
+      ps.requests
+    ]))
+    pkgs.nodejs
+    pkgs.go
+    pkgs.cargo
+    pkgs.rustc
+    pkgs.gcc
+    pkgs.bashInteractive
+    pkgs.coreutils
+    pkgs.curl
+    pkgs.diffutils
+    pkgs.duckdb
+    pkgs.fd
+    pkgs.findutils
+    pkgs.gawk
+    pkgs.gnugrep
+    pkgs.gnused
+    pkgs.gnutar
+    pkgs.gzip
+    pkgs.jq
+    pkgs.ripgrep
+    pkgs.sqlite
+  ];
 in {
   options.tp.server.attache = {
     enable = lib.mkEnableOption "Attaché household AI agent gateway and web chat application";
@@ -108,6 +144,7 @@ in {
         ++ lib.optionals camofoxCfg.enable [camofoxCfg.environmentFile];
       extraPath = [
         inputs.nix-ai-tools.packages.${pkgs.stdenv.hostPlatform.system}.pi
+        pkgs.bash
         pkgs.bubblewrap
         pkgs.ripgrep
         pkgs.fd
@@ -157,11 +194,42 @@ in {
             "/srv/lake/{member}/home/memory"
             "/srv/lake/shared/documents"
             "/srv/lake/shared/memory"
+            scriptsDir
           ];
-          hidden_paths = [
-            "/var/secrets"
-            "/run/credentials"
-          ];
+          hidden_paths =
+            [
+              "/var/secrets"
+              "/run/credentials"
+              # Sockets that would let a script control host services or the shared browsers.
+              "/nix/var/nix/daemon-socket/"
+              "/run/dbus/"
+            ]
+            ++ lib.optionals camofoxCfg.enable (map (n: "/run/camofox-${toString n}/") (lib.genList (i: i + 1) camofoxCfg.instances));
+          command_timeout = "15m";
+          env = {
+            PATH = lib.makeBinPath scriptTools;
+            HOME = "${scriptsDir}/home";
+            TMPDIR = "${scriptsDir}/tmp";
+            SSL_CERT_FILE = "/etc/ssl/certs/ca-bundle.crt";
+            NIX_SSL_CERT_FILE = "/etc/ssl/certs/ca-bundle.crt";
+
+            # Lets compiled Python packages from PyPI find the libraries they expect.
+            LD_LIBRARY_PATH = lib.makeLibraryPath [pkgs.stdenv.cc.cc.lib pkgs.zlib];
+
+            # Hijacked releases are usually found within days, so install only versions at least
+            # a week old, and do not run code from a package while installing it.
+            npm_config_min_release_age = "7";
+            npm_config_ignore_scripts = "true";
+            PIP_UPLOADED_PRIOR_TO = "P7D";
+            PIP_ONLY_BINARY = ":all:";
+            PIP_REQUIRE_VIRTUALENV = "1";
+            PIP_DISABLE_PIP_VERSION_CHECK = "1";
+
+            # Go modules only through the public proxy, which verifies checksums. Cargo has no age setting yet.
+            GOPROXY = "https://proxy.golang.org";
+            GOTOOLCHAIN = "local";
+            GOVCS = "*:off";
+          };
         };
 
         transcripts = {
@@ -292,6 +360,11 @@ in {
       };
     };
 
+    systemd.tmpfiles.rules = [
+      "d ${scriptsDir}/home 0750 attache attache -"
+      "d ${scriptsDir}/tmp 0750 attache attache 7d"
+    ];
+
     # Shared group for writable family data lake directories under /srv/lake.
     users.groups.lake = {};
     users.users =
@@ -314,6 +387,17 @@ in {
       serviceConfig = {
         LoadCredential = "members.json:/var/secrets/attache-members.json";
         ReadWritePaths = ["/var/lib/attache" "/srv/lake"];
+        CacheDirectory = baseNameOf scriptsDir;
+        CacheDirectoryMode = "0750";
+        # Limits for Attaché, its agents and their scripts together. With "continue", running out
+        # of memory kills the largest script instead of stopping Attaché.
+        MemoryHigh = "3G";
+        MemoryMax = "4G";
+        MemorySwapMax = "1G";
+        OOMPolicy = "continue";
+        TasksMax = 1024;
+        CPUQuota = "400%";
+        CPUWeight = 50;
         # A bind mount, because the attache user cannot follow a symlink into a private home directory.
         # The leading "-" lets Attaché start with its default prompts if the checkout is missing.
         BindReadOnlyPaths = ["-${cfg.promptsSource}:${promptsDir}"];
