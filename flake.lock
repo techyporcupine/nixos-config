@@ -40,11 +40,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798462081,
-        "narHash": "sha256-zKVYQSdzAxs2PVGgyJqajKfIbx4Emmghgo5b2p9e0dk=",
+        "lastModified": 1798490800,
+        "narHash": "sha256-SvNG8EZ7pB2Q8JkJQno2Jp2MGf0I9Q7DDcsn0jZ2qOs=",
         "owner": "bowmanjd",
         "repo": "attache",
-        "rev": "5d670f1f5adc54a62f1d0092f38b670bc050f8ab",
+        "rev": "a8a5cb9ef8b8a9b36d3fa3c2bc590bfcd1c55550",
         "type": "github"
       },
       "original": {
@@ -1065,11 +1065,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798303625,
-        "narHash": "sha256-9779qVTVGelFvkOXZmseUM+XvlDYPGKIAnstarK2mmE=",
+        "lastModified": 1798490800,
+        "narHash": "sha256-4IBnr9rJ76BhscrVnG4EA+zGRYcyCAmj0TeGZXnaoU4=",
         "owner": "bowmanjd",
         "repo": "oblivigate",
-        "rev": "01ba3f9c7e6cac3d9fe17e7b9d72c27dc3866358",
+        "rev": "82d340947f2aec40c5846e1b88bcd3ae4a96c796",
         "type": "github"
       },
       "original": {
