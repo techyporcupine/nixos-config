@@ -71,6 +71,12 @@ in {
               "/api/services/notify/mobile_app_"
             ];
           }
+          {
+            # Attaché speaks status phrases only while the satellite is idle.
+            host = "home.cb-tech.me";
+            methods = ["GET"];
+            paths = ["/api/states/assist_satellite."];
+          }
         ];
         "attache.pi".rules = [
           {
