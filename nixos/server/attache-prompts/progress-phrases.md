@@ -37,6 +37,9 @@ Said when a search has finished.
 # ha_*
 - I'm checking on the house now.
 
+# search_conversations, read_conversation
+- I'm looking through our past conversations.
+
 # read, grep, find, ls
 - I'm looking through some files.
 
