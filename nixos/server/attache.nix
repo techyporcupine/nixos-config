@@ -120,8 +120,27 @@ in {
             methods = ["*"];
           }
         ];
+        # Atty's scripts can read everything in Home Assistant and call any service, but not
+        # change its configuration. Downloaded packages in a script get the same access.
+        "attache.scripts".rules = [
+          {
+            host = "home.cb-tech.me";
+            methods = ["GET"];
+            paths = ["/api/"];
+          }
+          {
+            host = "home.cb-tech.me";
+            methods = ["POST"];
+            paths = ["/api/services/" "/api/template"];
+          }
+        ];
       };
       tokens = {
+        "attache-scripts" = {
+          grants = ["attache.scripts"];
+          ttl = "30d";
+          group = "attache";
+        };
         "attache-gateway" = {
           grants = ["attache.gateway"];
           ttl = "30d";
@@ -206,12 +225,19 @@ in {
             ]
             ++ lib.optionals camofoxCfg.enable (map (n: "/run/camofox-${toString n}/") (lib.genList (i: i + 1) camofoxCfg.instances));
           command_timeout = "15m";
+          proxy_token_file = "/run/oblivigate/tokens/attache-scripts";
           env = {
             PATH = lib.makeBinPath scriptTools;
             HOME = "${scriptsDir}/home";
             TMPDIR = "${scriptsDir}/tmp";
-            SSL_CERT_FILE = "/etc/ssl/certs/ca-bundle.crt";
-            NIX_SSL_CERT_FILE = "/etc/ssl/certs/ca-bundle.crt";
+            HA_URL = "https://home.cb-tech.me";
+
+            # Public certificate authorities plus oblivigate's own, which it uses for Home Assistant.
+            SSL_CERT_FILE = "/run/oblivigate/ca-bundle.pem";
+            NIX_SSL_CERT_FILE = "/run/oblivigate/ca-bundle.pem";
+            REQUESTS_CA_BUNDLE = "/run/oblivigate/ca-bundle.pem";
+            NODE_EXTRA_CA_CERTS = "/run/oblivigate/ca.pem";
+            NODE_USE_ENV_PROXY = "1";
 
             # Lets compiled Python packages from PyPI find the libraries they expect.
             LD_LIBRARY_PATH = lib.makeLibraryPath [pkgs.stdenv.cc.cc.lib pkgs.zlib];
