@@ -401,6 +401,20 @@ in {
         ${config.tp.username}.extraGroups = ["lake" "attache"];
       };
 
+    # Lets the main user manage Attaché's files as their owner, without a password or root.
+    security.sudo.extraRules = lib.mkIf (config.tp.username != null) [
+      {
+        users = [config.tp.username];
+        runAs = "attache";
+        commands = [
+          {
+            command = "ALL";
+            options = ["NOPASSWD"];
+          }
+        ];
+      }
+    ];
+
     systemd.services.attache = {
       after = ["oblivigate.service"] ++ lib.optionals camofoxCfg.enable camofoxUnits;
       wants = ["oblivigate.service"];
