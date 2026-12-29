@@ -13,6 +13,58 @@
   noProxyList = "localhost,127.0.0.1,::1,10.15.0.11";
   promptsDir = "/run/attache-prompts";
   scriptsDir = "/var/cache/attache-scripts";
+  cronDir = "${scriptsDir}/cron";
+
+  # supercronic runs each scheduled job as: cronShell -c COMMAND
+  cronShell = pkgs.writeShellScript "attache-cron-shell" ''
+    set -o pipefail
+    job=$2
+    log=${cronDir}/cron.log
+    if [[ -n $(find "$log" -size +10M 2>/dev/null) ]]; then mv "$log" "$log.1"; fi
+    if [[ $job =~ \#[[:space:]]*once[[:space:]]*$ ]]; then
+      exec 9>>${cronDir}/.lock
+      ${pkgs.util-linux}/bin/flock 9
+      if ! rest=$(${crontab}/bin/crontab -l | JOB=$job awk 'index($0, ENVIRON["JOB"]) == 0') \
+        || ! CRONTAB_LOCKED=1 ${crontab}/bin/crontab - <<< "$rest"; then
+        echo "$(date '+%F %T') not started, could not remove one-time job: $job" >> "$log"
+        exit 1
+      fi
+      exec 9>&-
+    fi
+    echo "$(date '+%F %T') start: $job" >> "$log"
+    # Detached, because after an edit supercronic starts nothing until running jobs finish.
+    exec ${pkgs.util-linux}/bin/setsid -f bash -c "$job" >> "$log" 2>&1 < /dev/null
+  '';
+
+  # Checks a crontab before installing it, because supercronic exits when it reads a bad line.
+  crontab = pkgs.writeShellScriptBin "crontab" ''
+    set -euo pipefail
+    file=${cronDir}/crontab
+    case ''${1-} in
+      -l) grep -v '^SHELL=' "$file" || true; exit ;;
+      -r) set -- /dev/null ;;
+      "" | -) set -- /dev/stdin ;;
+      -*) echo "usage: crontab FILE | crontab - | crontab -l | crontab -r" >&2; exit 2 ;;
+    esac
+    new=$(mktemp ${cronDir}/.crontab.XXXXXX)
+    trap 'rm -f "$new"' EXIT
+    { echo "SHELL=/etc/attache/cron-shell"; grep -v '^SHELL=' "$1" || true; } > "$new"
+    # A sixth field would be a year, and supercronic loops forever once that year has passed.
+    if grep -nE '^[[:space:]]*([0-9*][^[:space:]]*[[:space:]]+){5}[0-9*/,-]+[[:space:]]' "$new" >&2; then
+      echo "crontab: use exactly five time fields: minute hour day month weekday" >&2
+      exit 1
+    fi
+    if ! out=$(${lib.getExe pkgs.supercronic} -test "$new" 2>&1); then
+      echo "crontab: not installed: $out" >&2
+      exit 1
+    fi
+    if [[ -z ''${CRONTAB_LOCKED-} ]]; then
+      exec 9>>${cronDir}/.lock
+      ${pkgs.util-linux}/bin/flock 9
+    fi
+    cp "$file" "$file.previous"
+    cat "$new" > "$file"
+  '';
 
   # What Atty's scripts can use. Common libraries are here so that fewer have to be downloaded.
   scriptTools = [
@@ -27,12 +79,15 @@
       ps.pyyaml
       ps.requests
     ]))
+    pkgs.uv
     pkgs.nodejs
+    pkgs.pnpm
     pkgs.go
     pkgs.cargo
     pkgs.rustc
     pkgs.gcc
     pkgs.bashInteractive
+    crontab
     pkgs.coreutils
     pkgs.curl
     pkgs.diffutils
@@ -138,7 +193,8 @@ in {
       tokens = {
         "attache-scripts" = {
           grants = ["attache.scripts"];
-          ttl = "30d";
+          # Scheduled jobs keep the token that was current when attache-cron started.
+          ttl = "365d";
           group = "attache";
         };
         "attache-gateway" = {
@@ -219,12 +275,12 @@ in {
             [
               "/var/secrets"
               "/run/credentials"
-              # Sockets that would let a script control host services or the shared browsers.
+              # Sockets that would let a script control the shared browsers or, by asking systemd
+              # for a user session, start programs outside the sandbox.
               "/nix/var/nix/daemon-socket/"
               "/run/dbus/"
             ]
             ++ lib.optionals camofoxCfg.enable (map (n: "/run/camofox-${toString n}/") (lib.genList (i: i + 1) camofoxCfg.instances));
-          command_timeout = "15m";
           proxy_token_file = "/run/oblivigate/tokens/attache-scripts";
           env = {
             PATH = lib.makeBinPath scriptTools;
@@ -250,6 +306,11 @@ in {
             PIP_ONLY_BINARY = ":all:";
             PIP_REQUIRE_VIRTUALENV = "1";
             PIP_DISABLE_PIP_VERSION_CHECK = "1";
+            # pnpm counts minutes, and skips install scripts by default.
+            pnpm_config_minimum_release_age = "10080";
+            UV_EXCLUDE_NEWER = "7 days";
+            UV_NO_BUILD = "1";
+            UV_PYTHON_DOWNLOADS = "never";
 
             # Go modules only through the public proxy, which verifies checksums. Cargo has no age setting yet.
             GOPROXY = "https://proxy.golang.org";
@@ -389,6 +450,8 @@ in {
     systemd.tmpfiles.rules = [
       "d ${scriptsDir}/home 0750 attache attache -"
       "d ${scriptsDir}/tmp 0750 attache attache 7d"
+      "d ${cronDir} 0750 attache attache -"
+      "f ${cronDir}/crontab 0640 attache attache -"
     ];
 
     # Shared group for writable family data lake directories under /srv/lake.
@@ -415,6 +478,54 @@ in {
       }
     ];
 
+    environment.etc."attache/cron-shell".source = cronShell;
+
+    # Runs the crontab that Atty edits. The scheduler itself is inside the sandbox, so its jobs are too.
+    # Separate from attache.service, so restarting Attaché does not stop a long job.
+    systemd.services.attache-cron = {
+      description = "Scheduled jobs for Attaché";
+      wantedBy = ["multi-user.target"];
+      after = ["oblivigate.service"];
+      wants = ["oblivigate.service"];
+      unitConfig.RequiresMountsFor = "/srv/lake";
+      path = [pkgs.bash pkgs.bubblewrap];
+      serviceConfig = {
+        User = "attache";
+        Group = "attache";
+        LoadCredential = "members.json:/var/secrets/attache-members.json";
+        ExecStart = lib.escapeShellArgs [
+          (lib.getExe config.services.attache.package)
+          "jail-shell"
+          "--config"
+          ((pkgs.formats.json {}).generate "attache.json" config.services.attache.settings)
+          "--cwd"
+          cronDir
+          "--"
+          (lib.getExe pkgs.supercronic)
+          "-quiet"
+          "-inotify"
+          "${cronDir}/crontab"
+        ];
+        Restart = "always";
+        RestartSec = 10;
+        ReadWritePaths = ["/srv/lake"];
+        CacheDirectory = baseNameOf scriptsDir;
+        CacheDirectoryMode = "0750";
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectSystem = "strict";
+        ProtectKernelModules = true;
+        ProtectControlGroups = true;
+        ProtectClock = true;
+        LockPersonality = true;
+        RestrictRealtime = true;
+        UMask = "0027";
+        OOMPolicy = "continue";
+        OOMScoreAdjust = 500;
+        CPUWeight = 50;
+      };
+    };
+
     systemd.services.attache = {
       after = ["oblivigate.service"] ++ lib.optionals camofoxCfg.enable camofoxUnits;
       wants = ["oblivigate.service"];
@@ -429,14 +540,9 @@ in {
         ReadWritePaths = ["/var/lib/attache" "/srv/lake"];
         CacheDirectory = baseNameOf scriptsDir;
         CacheDirectoryMode = "0750";
-        # Limits for Attaché, its agents and their scripts together. With "continue", running out
-        # of memory kills the largest script instead of stopping Attaché.
-        MemoryHigh = "3G";
-        MemoryMax = "4G";
-        MemorySwapMax = "1G";
+        # Scripts may use whatever is free. Under pressure, other services get the processor first,
+        # and running out of memory stops a script rather than all of Attaché.
         OOMPolicy = "continue";
-        TasksMax = 1024;
-        CPUQuota = "400%";
         CPUWeight = 50;
         # A bind mount, because the attache user cannot follow a symlink into a private home directory.
         # The leading "-" lets Attaché start with its default prompts if the checkout is missing.
