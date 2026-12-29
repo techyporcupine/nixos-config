@@ -15,6 +15,44 @@
   scriptsDir = "/var/cache/attache-scripts";
   cronDir = "${scriptsDir}/cron";
 
+  # nextRun LINE SINCE prints when a one-time crontab line is first due after SINCE, in seconds.
+  # It fails for lines that do not name one exact date.
+  nextRun = ''
+    nextRun() {
+      local m h d mo w cmd y t
+      read -r m h d mo w cmd <<< "$1"
+      [[ "$m $h $d $mo $w" =~ ^[0-9]+\ [0-9]+\ [0-9]+\ [0-9]+\ \*$ ]] || return 1
+      [[ $cmd =~ \#[[:space:]]*once[[:space:]]*$ ]] || return 1
+      y=$(date -d "@$2" +%Y)
+      for y in "$y" $((y + 1)); do
+        t=$(date -d "$y-$mo-$d $h:$m" +%s 2>/dev/null) || continue
+        if ((t > $2)); then echo "$t"; return; fi
+      done
+      return 1
+    }
+  '';
+
+  # Every one-time job was still due when the crontab last changed, so one that should have run
+  # since then was missed, for example during a reboot. Start it now, then the scheduler.
+  cronStart = pkgs.writeShellScript "attache-cron-start" ''
+    ${nextRun}
+    since=$(stat -c %Y ${cronDir}/crontab)
+    mapfile -t lines < ${cronDir}/crontab
+    for line in "''${lines[@]}"; do
+      due=$(nextRun "$line" "$since") || continue
+      if ((due <= $(date +%s))); then
+        echo "$(date '+%F %T') missed at $(date -d "@$due" '+%F %T'), starting late" >> ${cronDir}/cron.log
+        read -r _ _ _ _ _ job <<< "$line"
+        /etc/attache/cron-shell -c "$job"
+      fi
+    done
+    exec ${lib.getExe pkgs.supercronic} -quiet -inotify ${cronDir}/crontab
+  '';
+
+  notifyUser = pkgs.writeShellScriptBin "notify-user" ''
+    exec ${lib.getExe config.services.attache.package} notify-user "$@"
+  '';
+
   # supercronic runs each scheduled job as: cronShell -c COMMAND
   cronShell = pkgs.writeShellScript "attache-cron-shell" ''
     set -o pipefail
@@ -39,6 +77,7 @@
   # Checks a crontab before installing it, because supercronic exits when it reads a bad line.
   crontab = pkgs.writeShellScriptBin "crontab" ''
     set -euo pipefail
+    ${nextRun}
     file=${cronDir}/crontab
     case ''${1-} in
       -l) grep -v '^SHELL=' "$file" || true; exit ;;
@@ -64,6 +103,13 @@
     fi
     cp "$file" "$file.previous"
     cat "$new" > "$file"
+    if [[ -z ''${CRONTAB_LOCKED-} ]]; then
+      while IFS= read -r line; do
+        if due=$(nextRun "$line" "$(date +%s)"); then
+          echo "One-time job will run $(date -d "@$due" '+%A %F at %H:%M'): $line"
+        fi
+      done < "$new"
+    fi
   '';
 
   # What Atty's scripts can use. Common libraries are here so that fewer have to be downloaded.
@@ -88,6 +134,7 @@
     pkgs.gcc
     pkgs.bashInteractive
     crontab
+    notifyUser
     pkgs.coreutils
     pkgs.curl
     pkgs.diffutils
@@ -287,6 +334,7 @@ in {
             HOME = "${scriptsDir}/home";
             TMPDIR = "${scriptsDir}/tmp";
             HA_URL = "https://home.cb-tech.me";
+            ATTACHE_NOTIFY_SOCKET = "/var/lib/attache/runtime/notify.sock";
 
             # Public certificate authorities plus oblivigate's own, which it uses for Home Assistant.
             SSL_CERT_FILE = "/run/oblivigate/ca-bundle.pem";
@@ -485,7 +533,7 @@ in {
     systemd.services.attache-cron = {
       description = "Scheduled jobs for Attaché";
       wantedBy = ["multi-user.target"];
-      after = ["oblivigate.service"];
+      after = ["oblivigate.service" "attache.service"];
       wants = ["oblivigate.service"];
       unitConfig.RequiresMountsFor = "/srv/lake";
       path = [pkgs.bash pkgs.bubblewrap];
@@ -501,10 +549,7 @@ in {
           "--cwd"
           cronDir
           "--"
-          (lib.getExe pkgs.supercronic)
-          "-quiet"
-          "-inotify"
-          "${cronDir}/crontab"
+          cronStart
         ];
         Restart = "always";
         RestartSec = 10;

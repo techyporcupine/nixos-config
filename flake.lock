@@ -40,11 +40,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798490800,
-        "narHash": "sha256-SvNG8EZ7pB2Q8JkJQno2Jp2MGf0I9Q7DDcsn0jZ2qOs=",
+        "lastModified": 1798551720,
+        "narHash": "sha256-y82VAYnuCs14om6VAIzeF9vD5NeWNVXmBmMKWDJoCig=",
         "owner": "bowmanjd",
         "repo": "attache",
-        "rev": "a8a5cb9ef8b8a9b36d3fa3c2bc590bfcd1c55550",
+        "rev": "968ca9ebe2a53bb6627903ffdff49be06c512ef7",
         "type": "github"
       },
       "original": {
