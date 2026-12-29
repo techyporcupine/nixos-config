@@ -32,11 +32,25 @@
     }
   '';
 
+  # A record in this directory holds the crontab line of a one-time job that has not finished.
+  runningDir = "${cronDir}/running";
+
+  # Start one-time jobs again that were interrupted, then ones that were missed.
   # Every one-time job was still due when the crontab last changed, so one that should have run
-  # since then was missed, for example during a reboot. Start it now, then the scheduler.
+  # since then was missed, for example during a reboot.
   cronStart = pkgs.writeShellScript "attache-cron-start" ''
     ${nextRun}
     since=$(stat -c %Y ${cronDir}/crontab)
+    for record in ${runningDir}/*; do
+      [[ -f $record ]] || continue
+      line=$(<"$record")
+      # A line still in the crontab was stopped before it started.
+      if [[ -z $line ]] || grep -qxF -- "$line" ${cronDir}/crontab; then
+        rm -f "$record"
+      else
+        /etc/attache/cron-shell --resume "$record"
+      fi
+    done
     mapfile -t lines < ${cronDir}/crontab
     for line in "''${lines[@]}"; do
       due=$(nextRun "$line" "$since") || continue
@@ -56,22 +70,71 @@
   # supercronic runs each scheduled job as: cronShell -c COMMAND
   cronShell = pkgs.writeShellScript "attache-cron-shell" ''
     set -o pipefail
-    job=$2
     log=${cronDir}/cron.log
+    record=
     if [[ -n $(find "$log" -size +10M 2>/dev/null) ]]; then mv "$log" "$log.1"; fi
-    if [[ $job =~ \#[[:space:]]*once[[:space:]]*$ ]]; then
+
+    if [[ $1 == --resume ]]; then
+      record=$2
+      read -r first _ _ _ _ job < "$record"
+      if [[ $first == @* ]]; then read -r _ job < "$record"; fi
+      echo "$(date '+%F %T') interrupted by a restart, starting again" >> "$log"
+    else
+      read -r job <<< "$2"
+    fi
+
+    if [[ -z $record && $job =~ \#[[:space:]]*once$ ]]; then
       exec 9>>${cronDir}/.lock
       ${pkgs.util-linux}/bin/flock 9
-      if ! rest=$(${crontab}/bin/crontab -l | JOB=$job awk 'index($0, ENVIRON["JOB"]) == 0') \
-        || ! CRONTAB_LOCKED=1 ${crontab}/bin/crontab - <<< "$rest"; then
-        echo "$(date '+%F %T') not started, could not remove one-time job: $job" >> "$log"
-        exit 1
+      now=$(date +%s)
+      since=$(stat -c %Y ${cronDir}/crontab)
+      mapfile -t lines < ${cronDir}/crontab
+      # Several lines can have the same command. The one that is due has the latest past date.
+      found=
+      foundAt=-1
+      for i in "''${!lines[@]}"; do
+        read -r m h d mo w cmd <<< "''${lines[i]}"
+        if [[ $m == @* ]]; then read -r m cmd <<< "''${lines[i]}"; fi
+        [[ $cmd == "$job" ]] || continue
+        at=$((now - 3600))
+        if [[ "$m $h $d $mo $w" =~ ^[0-9]+\ [0-9]+\ [0-9]+\ [0-9]+\ \*$ ]]; then
+          at=0
+          y=$(date +%Y)
+          for y in "$y" $((y - 1)); do
+            t=$(date -d "$y-$mo-$d $h:$m" +%s 2>/dev/null) || continue
+            if ((t <= now)); then at=$t; break; fi
+          done
+        fi
+        if ((at > foundAt)); then found=$i foundAt=$at; fi
+      done
+      if [[ -n $found ]]; then
+        mkdir -p ${runningDir}
+        record=$(mktemp ${runningDir}/XXXXXX)
+        printf '%s\n' "''${lines[found]}" > "$record"
+        sync "$record"
+        unset "lines[found]"
+        if ! printf '%s\n' "''${lines[@]}" | CRONTAB_LOCKED=1 ${crontab}/bin/crontab -; then
+          rm -f "$record"
+          echo "$(date '+%F %T') not started, could not remove one-time job: $job" >> "$log"
+          exit 1
+        fi
+        # Keep the old time, so that a restart still notices other jobs due at the same moment.
+        touch -d "@$since" ${cronDir}/crontab
       fi
       exec 9>&-
     fi
+
     echo "$(date '+%F %T') start: $job" >> "$log"
     # Detached, because after an edit supercronic starts nothing until running jobs finish.
-    exec ${pkgs.util-linux}/bin/setsid -f bash -c "$job" >> "$log" 2>&1 < /dev/null
+    if [[ -z $record ]]; then
+      exec ${pkgs.util-linux}/bin/setsid -f bash -c "$job" >> "$log" 2>&1 < /dev/null
+    fi
+    # A restart kills the job and this shell together. The pause lets the shell be killed too,
+    # before it can remove the record.
+    # shellcheck disable=SC2016
+    exec ${pkgs.util-linux}/bin/setsid -f bash -c \
+      'bash -c "$1"; if (($? > 128)); then sleep 2; fi; rm -f "$2"' \
+      attache-once "$job" "$record" >> "$log" 2>&1 < /dev/null
   '';
 
   # Checks a crontab before installing it, because supercronic exits when it reads a bad line.
