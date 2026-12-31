@@ -287,7 +287,8 @@ in {
             paths = ["/api/states/assist_satellite."];
           }
         ];
-        "attache.pi".rules = import ./ha-access.nix;
+        # pi needs a token for the proxy, but only scripts use Home Assistant.
+        "attache.pi".rules = [];
         # A package that a script downloads gets the same access.
         "attache.scripts".rules = import ./ha-access.nix;
       };
