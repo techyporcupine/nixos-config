@@ -1,13 +1,9 @@
 ---
 name: scripting
-description: Write a script that uses Home Assistant, needs a library, or installs a package.
+description: Write a script that needs a library or installs a package.
 ---
 
 # Scripting
-
-## Home Assistant
-
-Scripts can use the REST API at `$HA_URL` without a token or `Authorization` header, because a proxy adds it. They can read anything, call any service and render templates. For other Home Assistant changes, use your own tools.
 
 ## Libraries
 

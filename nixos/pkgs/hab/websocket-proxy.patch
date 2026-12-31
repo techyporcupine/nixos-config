@@ -1,0 +1,93 @@
+--- a/client/websocket.go
++++ b/client/websocket.go
+@@ -5,6 +5,7 @@
+ 	"context"
+ 	"encoding/json"
+ 	"fmt"
++	"net/http"
+ 	"sync"
+ 	"sync/atomic"
+ 	"time"
+@@ -23,6 +24,7 @@
+ 	writeMu       sync.Mutex // serialises conn.WriteJSON; gorilla/websocket does not allow concurrent writes
+ 	messageID     atomic.Int64
+ 	pending       map[int]chan *WSMessage
++	readErr       error
+ 	pendingMu     sync.RWMutex
+ 	subscriptions map[int]func(map[string]interface{})
+ 	subsMu        sync.RWMutex
+@@ -75,6 +77,7 @@
+ 		}
+ 	}()
+ 	dialer := websocket.Dialer{
++		Proxy:            http.ProxyFromEnvironment,
+ 		HandshakeTimeout: 10 * time.Second,
+ 	}
+ 
+@@ -237,6 +240,7 @@
+ 
+ 		msg, err := c.readMessage()
+ 		if err != nil {
++			c.failPending(err)
+ 			if websocket.IsCloseError(err, websocket.CloseNormalClosure, websocket.CloseGoingAway) {
+ 				return
+ 			}
+@@ -248,6 +252,32 @@
+ 	}
+ }
+ 
++// failPending ends requests that can no longer get a response.
++func (c *WebSocketClient) failPending(err error) {
++	c.pendingMu.Lock()
++	defer c.pendingMu.Unlock()
++	c.readErr = err
++	for id, ch := range c.pending {
++		close(ch)
++		delete(c.pending, id)
++	}
++}
++
++func (c *WebSocketClient) closedError() error {
++	c.pendingMu.Lock()
++	err := c.readErr
++	c.pendingMu.Unlock()
++	apiErr := &APIError{Code: ErrCodeConnectionError, Message: "connection closed", Category: "connection", Retryable: true, Transport: "websocket", SuggestedFix: "Reconnect and retry the command."}
++	if err != nil {
++		apiErr.Message = fmt.Sprintf("connection closed: %s", err)
++	}
++	if websocket.IsCloseError(err, websocket.ClosePolicyViolation) {
++		apiErr.Retryable = false
++		apiErr.SuggestedFix = ""
++	}
++	return apiErr
++}
++
+ func (c *WebSocketClient) handleMessage(msg *WSMessage) {
+ 	switch msg.Type {
+ 	case "result", "pong":
+@@ -321,8 +351,15 @@
+ 
+ 	respCh := make(chan *WSMessage, 1)
+ 	c.pendingMu.Lock()
+-	c.pending[msgID] = respCh
++	closed := c.readErr != nil
++	if !closed {
++		c.pending[msgID] = respCh
++	}
+ 	c.pendingMu.Unlock()
++	if closed {
++		c.writeMu.Unlock()
++		return nil, c.closedError()
++	}
+ 
+ 	log.WithFields(log.Fields{
+ 		"id":   msgID,
+@@ -361,7 +398,7 @@
+ 		return nil, ctx.Err()
+ 	case resp := <-respCh:
+ 		if resp == nil {
+-			return nil, &APIError{Code: ErrCodeConnectionError, Message: "connection closed", Category: "connection", Retryable: true, Transport: "websocket", SuggestedFix: "Reconnect and retry the command."}
++			return nil, c.closedError()
+ 		}
+ 		if !resp.Success {
+ 			return nil, wsResponseError(resp)

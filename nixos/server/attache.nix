@@ -210,6 +210,7 @@
     pkgs.gnused
     pkgs.gnutar
     pkgs.gzip
+    (pkgs.callPackage ../pkgs/hab {})
     pkgs.jq
     pkgs.ripgrep
     pkgs.sqlite
@@ -292,20 +293,8 @@ in {
             methods = ["*"];
           }
         ];
-        # Atty's scripts can read everything in Home Assistant and call any service, but not
-        # change its configuration. Downloaded packages in a script get the same access.
-        "attache.scripts".rules = [
-          {
-            host = "home.cb-tech.me";
-            methods = ["GET"];
-            paths = ["/api/"];
-          }
-          {
-            host = "home.cb-tech.me";
-            methods = ["POST"];
-            paths = ["/api/services/" "/api/template"];
-          }
-        ];
+        # A package that a script downloads gets the same access.
+        "attache.scripts".rules = import ./ha-access.nix;
       };
       tokens = {
         "attache-scripts" = {
@@ -405,6 +394,10 @@ in {
             HOME = "${scriptsDir}/home";
             TMPDIR = "${scriptsDir}/tmp";
             HA_URL = "https://home.cb-tech.me";
+            HAB_URL = "https://home.cb-tech.me";
+            # oblivigate replaces this with the real token, which nothing here can read.
+            HAB_TOKEN = "placeholder";
+            HAB_SKIP_UPDATE_CHECK = "1";
             ATTACHE_NOTIFY_SOCKET = "/var/lib/attache/runtime/notify.sock";
 
             # Public certificate authorities plus oblivigate's own, which it uses for Home Assistant.

@@ -1065,11 +1065,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798490800,
-        "narHash": "sha256-4IBnr9rJ76BhscrVnG4EA+zGRYcyCAmj0TeGZXnaoU4=",
+        "lastModified": 1798752944,
+        "narHash": "sha256-ClSZViZL9rjmaZpd56Tp5NIBNxe9Wjc1j20d7zwWB+c=",
         "owner": "bowmanjd",
         "repo": "oblivigate",
-        "rev": "82d340947f2aec40c5846e1b88bcd3ae4a96c796",
+        "rev": "f63bc6ad52ddb4c420dd5b9c84c100308aafeeff",
         "type": "github"
       },
       "original": {
