@@ -18,7 +18,9 @@ hab action call weather.get_forecasts -e weather.home -d '{"type":"daily"}' -r
 ```
 
 1. Find the entity ID with `search` or `list` before you act. There are more than a thousand entities, so filter by domain (`-d`) or area (`-a`), and add `-b` for only IDs and names. Many devices have no area, so search by name if an area looks empty.
-2. After an action that matters, such as a lock or a garage door, read the entity again and report the state it is in.
+2. After an action that matters, such as a lock or the thermostat, read the entity again and report the state it is in.
+
+You can see whether a garage door is open, but not move it, so say that right away when someone asks. For an automation about an open door, use `sensor.garagesensors_door_1_state` or `sensor.garagesensors_door_2_state`. Two targets are refused because they include the doors: `all`, and the area or floor `outside`. List the entity IDs instead.
 
 ## Other everyday commands
 
@@ -33,7 +35,7 @@ Read `hab guide TOPIC` first, for example `automation`, `dashboard` or `helpers`
 
 ## Refusals
 
-An error with `oblivigate` in it, or HTTP 403, means the request is not allowed, because its reply could contain a password or key. That covers backups to download, error logs, user accounts, and the setup forms of integrations. Tell the person what they would need to do themselves in Home Assistant.
+An error with `oblivigate` in it, or HTTP 403, means the request is not allowed, because it could move a garage door or its reply could contain a password or key. That covers restarts, backups, error logs, user accounts, and the setup forms of integrations. Do not look for a way around it. Tell the person what they would need to do themselves in Home Assistant.
 
 ## From a script
 

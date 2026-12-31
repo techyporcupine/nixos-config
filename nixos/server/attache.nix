@@ -287,12 +287,7 @@ in {
             paths = ["/api/states/assist_satellite."];
           }
         ];
-        "attache.pi".rules = [
-          {
-            host = "home.cb-tech.me";
-            methods = ["*"];
-          }
-        ];
+        "attache.pi".rules = import ./ha-access.nix;
         # A package that a script downloads gets the same access.
         "attache.scripts".rules = import ./ha-access.nix;
       };
