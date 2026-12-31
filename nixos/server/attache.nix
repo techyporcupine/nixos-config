@@ -12,6 +12,7 @@
   fesnyngPort = config.tp.server.fesnyng.port;
   noProxyList = "localhost,127.0.0.1,::1,10.15.0.11";
   promptsDir = "/run/attache-prompts";
+  skillsDir = "/run/attache-skills";
   scriptsDir = "/var/cache/attache-scripts";
   cronDir = "${scriptsDir}/cron";
 
@@ -247,6 +248,12 @@ in {
       defaultText = lib.literalMD "`nixos/server/attache-prompts` in the main user's `~/nixos-config` checkout";
       description = "Directory of prompt files on the host. Edits apply without a rebuild.";
     };
+    skillsSource = lib.mkOption {
+      type = lib.types.str;
+      default = "${config.users.users.${config.tp.username}.home}/nixos-config/nixos/server/attache-skills";
+      defaultText = lib.literalMD "`nixos/server/attache-skills` in the main user's `~/nixos-config` checkout";
+      description = "Directory of agent skills on the host, shared by everyone. Edits apply without a rebuild.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -359,6 +366,7 @@ in {
 
         pi = {
           binary = "pi";
+          skills_dir = skillsDir;
           idle_timeout = "15m";
           tools = "read,bash,edit,write,grep,find,ls";
           provider = "nitrogen";
@@ -654,7 +662,10 @@ in {
         CPUWeight = 50;
         # A bind mount, because the attache user cannot follow a symlink into a private home directory.
         # The leading "-" lets Attaché start with its default prompts if the checkout is missing.
-        BindReadOnlyPaths = ["-${cfg.promptsSource}:${promptsDir}"];
+        BindReadOnlyPaths = [
+          "-${cfg.promptsSource}:${promptsDir}"
+          "-${cfg.skillsSource}:${skillsDir}"
+        ];
       };
     };
 
