@@ -8,7 +8,17 @@
   stateDir = "/var/lib/syncthing";
   guiAddress = "127.0.0.1:${toString cfg.port}";
 
-  # Offers each person's documents directory as a folder named MEMBER-documents.
+  # Everyone who has a home directory in the lake gets a syncthing directory beside it
+  makeDirs = pkgs.writeShellScript "syncthing-make-dirs" ''
+    for home in ${cfg.lakeDir}/*/home; do
+      dir=$(dirname "$home")/syncthing
+      if [[ -d $home && ! -e $dir ]]; then
+        install -d -o root -g lake -m 2775 "$dir"
+      fi
+    done
+  '';
+
+  # Offers each person's syncthing directory as a folder named MEMBER-syncthing.
   # Folders that exist are left alone, so changes made in the web UI last.
   addFolders = pkgs.writeShellApplication {
     name = "syncthing-add-folders";
@@ -27,10 +37,10 @@
 
       url=http://${guiAddress}/rest/config/folders
       shopt -s nullglob
-      for dir in ${cfg.lakeDir}/*/home/documents; do
+      for dir in ${cfg.lakeDir}/*/syncthing; do
         member=''${dir#${cfg.lakeDir}/}
         member=''${member%%/*}
-        id="$member-documents"
+        id="$member-syncthing"
         status=$(api -o /dev/null -w '%{http_code}' "$url/$id")
         case $status in
           200) ;;
@@ -49,7 +59,7 @@
   };
 in {
   options.tp.server.syncthing = {
-    enable = lib.mkEnableOption "Syncthing for each person's documents in the data lake";
+    enable = lib.mkEnableOption "Syncthing for each person's directory in the data lake";
     port = lib.mkOption {
       type = lib.types.port;
       default = 8384;
@@ -63,7 +73,7 @@ in {
     lakeDir = lib.mkOption {
       type = lib.types.str;
       default = "/srv/lake";
-      description = "Directory that contains MEMBER/home/documents for each person.";
+      description = "Directory that contains MEMBER/home for each person.";
     };
     guiPasswordFile = lib.mkOption {
       type = lib.types.str;
@@ -73,18 +83,11 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
-    assertions = [
-      {
-        assertion = config.tp.server.attache.enable;
-        message = "tp.server.syncthing runs as the attache user, so it needs tp.server.attache.";
-      }
-    ];
+    # Members of this group, such as Attaché, can read the synced files
+    users.groups.lake = {};
 
     services.syncthing = {
       enable = true;
-      # Attaché writes to the same directories. One shared account means each can always
-      # change the other's files.
-      user = "attache";
       group = "lake";
       dataDir = stateDir;
       configDir = stateDir;
@@ -113,9 +116,6 @@ in {
       };
     };
 
-    # Atty must not read Syncthing's private key or API key
-    services.attache.settings.sandbox.hidden_paths = ["${stateDir}/"];
-
     systemd.services.syncthing = {
       unitConfig = {
         RequiresMountsFor = cfg.lakeDir;
@@ -129,28 +129,26 @@ in {
         ProtectSystem = "strict";
         ProtectHome = true;
         ReadWritePaths = [cfg.lakeDir];
-        InaccessiblePaths = [
-          "-/var/lib/attache"
-          "-/var/cache/attache-scripts"
-          "-/run/oblivigate"
-        ];
       };
     };
 
     systemd.services.syncthing-init.serviceConfig.LoadCredential = "gui-password:${cfg.guiPasswordFile}";
 
     systemd.services.syncthing-folders = {
-      description = "Offer each person's documents in Syncthing";
+      description = "Offer each person's directory in Syncthing";
       wantedBy = ["multi-user.target"];
       requires = ["syncthing.service"];
+      unitConfig.RequiresMountsFor = cfg.lakeDir;
       # syncthing-init sets the defaults that new folders get
       after = ["syncthing.service" "syncthing-init.service"];
       serviceConfig = {
         Type = "oneshot";
-        User = "attache";
+        User = config.services.syncthing.user;
         Group = "lake";
         RuntimeDirectory = "syncthing-folders";
         RuntimeDirectoryMode = "0700";
+        # "+" runs this as root, because each person's directory belongs to root
+        ExecStartPre = "+${makeDirs}";
         ExecStart = lib.getExe addFolders;
       };
     };
