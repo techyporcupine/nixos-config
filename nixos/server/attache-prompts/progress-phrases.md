@@ -34,13 +34,10 @@ Said when a search has finished.
 # browser_*
 - I'm using the web browser now.
 
-# search_conversations, read_conversation
-- I'm looking through our past conversations.
-
 # read, grep, find, ls
 - I'm looking through some files.
 
-# return_to_home, end_conversation, identify_speaker, start_research, check_research, cancel_research, switch_model, request_user_driven_browsing
+# return_to_home, end_conversation, identify_speaker, switch_model, request_user_driven_browsing
 
 # other tools
 - I'm working on that now.

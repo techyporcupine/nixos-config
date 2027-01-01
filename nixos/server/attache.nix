@@ -560,6 +560,9 @@ in {
       "d ${scriptsDir}/tmp 0750 attache attache 7d"
       "d ${cronDir} 0750 attache attache -"
       "f ${cronDir}/crontab 0640 attache attache -"
+      # attache-cron's sandbox hides the sockets of conversations, but only if this exists when it starts.
+      "d /var/lib/attache/runtime 0750 attache attache -"
+      "d /var/lib/attache/runtime/conversations 0700 attache attache -"
     ];
 
     # Shared group for writable family data lake directories under /srv/lake.

@@ -28,5 +28,6 @@ description: Remind or notify someone, or run something later, on a repeat, or f
 
 - Save a script in `/var/cache/attache-scripts` and use its full path in the crontab.
 - Jobs keep running after your turn ends and do not wake you, so have the script call `notify-user` itself.
+- To do research on a schedule, have the job run `attache research start --for NAME`. Read the research skill first.
 - If a restart interrupts a one-time job, it starts again from the beginning. Make starting over safe, for example by skipping steps that are already done.
 - Output goes to `/var/cache/attache-scripts/cron/cron.log`.
