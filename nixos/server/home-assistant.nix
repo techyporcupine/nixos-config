@@ -46,17 +46,19 @@ in {
       rethink = {
         image = "rethink:local";
         autoStart = true;
-        ports = [
-          "10.15.16.41:443:443" # ThinQ2 HTTPS provisioning
-          "10.15.16.41:8883:8883" # ThinQ2 MQTTS (steady-state data)
-          "10.15.16.41:44401:44401" # management (optional)
-        ];
+        #ports = [
+        #  "10.15.16.41:443:443" # ThinQ2 HTTPS provisioning
+        #  "10.15.16.41:8883:8883" # ThinQ2 MQTTS (steady-state data)
+        #  "10.15.16.41:44401:44401" # management (optional)
+        #];
         volumes = [
           "/home/${config.tp.username}/rethink:/app/data"
         ];
         extraOptions = [
           #"--pull=newer"
           "--pull=never"
+          "--network=iot_macvlan"
+          "--ip=10.15.16.41"
         ];
       };
     };
@@ -90,11 +92,37 @@ in {
       services.z2m = {loadBalancer.servers = [{url = "http://localhost:8091";}];};
     };
     # All the fun networking config
-    boot.kernel.sysctl = {
-      "net.ipv6.conf.ens20.accept_ra" = 2;
-      "net.ipv6.conf.ens20.accept_ra_rt_info_max_plen" = 64;
-      "net.ipv6.conf.ens20.accept_ra_defrtr" = 0;
+    boot.kernel.sysctl."net.ipv6.conf.ens19.disable_ipv6" = 1;
+    networking.networkmanager.unmanaged = ["interface-name:ens19"];
+
+    systemd.services.podman-rethink = {
+      after = ["init-podman-iot-macvlan.service"];
+      requires = ["init-podman-iot-macvlan.service"];
     };
+
+    systemd.services.init-podman-iot-macvlan = {
+      description = "Create Podman macvlan network for VLAN 16";
+      after = ["network-online.target"];
+      wants = ["network-online.target"];
+      wantedBy = ["multi-user.target"];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+      };
+      path = [pkgs.podman pkgs.iproute2];
+      script = ''
+        ip link set ens19 up
+        if ! podman network exists iot_macvlan; then
+          podman network create \
+            -d macvlan \
+            --subnet=10.15.16.0/24 \
+            --gateway=10.15.16.1 \
+            -o parent=ens19 \
+            iot_macvlan
+        fi
+      '';
+    };
+
     networking.firewall = {
       allowedTCPPorts = [
         1883
