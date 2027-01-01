@@ -104,6 +104,7 @@
     attache.enable = true;
     paseo-relay.enable = true;
     camofox.enable = true;
+    syncthing.enable = true;
   };
 
   tp.rtl-sdr.enable = true;

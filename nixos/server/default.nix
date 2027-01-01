@@ -25,5 +25,6 @@
     ./attache.nix
     ./paseo-relay.nix
     ./camofox.nix
+    ./syncthing.nix
   ];
 }
