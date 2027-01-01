@@ -458,6 +458,16 @@ in {
               supports_images = true;
               reasoning = true;
               context_window = 131072;
+              # Qwen 4's template has no medium level. Pi offers xhigh only when a model maps it.
+              thinking_map = {
+                off = "off";
+                low = "low";
+                high = "high";
+                xhigh = "xhigh";
+              };
+              provider_thinking_map = {
+                xhigh = "xhigh";
+              };
             }
             {
               alias = "smart-pi-think";
