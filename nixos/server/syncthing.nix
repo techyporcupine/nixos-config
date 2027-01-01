@@ -6,7 +6,8 @@
 }: let
   cfg = config.tp.server.syncthing;
   stateDir = "/var/lib/syncthing";
-  guiAddress = "127.0.0.1:${toString cfg.port}";
+  # Only the attache user can reach this socket. There is no web page.
+  socket = "${stateDir}/gui.sock";
 
   # Everyone who has a home directory in the lake gets a syncthing directory beside it
   makeDirs = pkgs.writeShellScript "syncthing-make-dirs" ''
@@ -19,7 +20,7 @@
   '';
 
   # Offers each person's syncthing directory as a folder named MEMBER-syncthing.
-  # Folders that exist are left alone, so changes made in the web UI last.
+  # Folders that exist are left alone, so changes made with "syncthing cli" last.
   addFolders = pkgs.writeShellApplication {
     name = "syncthing-add-folders";
     runtimeInputs = [pkgs.curl pkgs.jq pkgs.libxml2];
@@ -31,11 +32,11 @@
       } > "$RUNTIME_DIRECTORY/headers"
 
       api() {
-        curl -sS --noproxy '*' --retry 30 --retry-delay 1 --retry-connrefused \
+        curl -sS --unix-socket ${socket} --retry 30 --retry-delay 1 --retry-connrefused \
           -H "@$RUNTIME_DIRECTORY/headers" "$@"
       }
 
-      url=http://${guiAddress}/rest/config/folders
+      url=http://localhost/rest/config/folders
       shopt -s nullglob
       for dir in ${cfg.lakeDir}/*/syncthing; do
         member=''${dir#${cfg.lakeDir}/}
@@ -60,25 +61,10 @@
 in {
   options.tp.server.syncthing = {
     enable = lib.mkEnableOption "Syncthing for each person's directory in the data lake";
-    port = lib.mkOption {
-      type = lib.types.port;
-      default = 8384;
-      description = "Loopback port of the web UI.";
-    };
-    host = lib.mkOption {
-      type = lib.types.str;
-      default = "sync.local.cb-tech.me";
-      description = "Hostname of the web UI.";
-    };
     lakeDir = lib.mkOption {
       type = lib.types.str;
       default = "/srv/lake";
       description = "Directory that contains MEMBER/home for each person.";
-    };
-    guiPasswordFile = lib.mkOption {
-      type = lib.types.str;
-      default = "/var/secrets/syncthing-gui-password";
-      description = "File with the web UI password. Syncthing does not start without it.";
     };
   };
 
@@ -98,14 +84,14 @@ in {
       group = "lake";
       dataDir = stateDir;
       configDir = stateDir;
-      inherit guiAddress;
-      guiPasswordFile = "/run/credentials/syncthing-init.service/gui-password";
+      guiAddress = "unix://${socket}";
       openDefaultPorts = true;
       # Devices and folders name people, and this repository is public. They are kept in stateDir.
       overrideDevices = false;
       overrideFolders = false;
       settings = {
-        gui.user = "admin";
+        # Lets "syncthing cli" find the socket. It does not understand the unix:// form.
+        gui.address = socket;
         options = {
           # Devices connect directly, at home or over a VPN
           globalAnnounceEnabled = false;
@@ -125,7 +111,7 @@ in {
 
     services.attache.settings.sandbox = {
       writable_paths = ["${cfg.lakeDir}/{member}/syncthing"];
-      # Syncthing's private key and API key
+      # Syncthing's private key, API key and socket
       hidden_paths = ["${stateDir}/"];
     };
 
@@ -147,11 +133,7 @@ in {
     };
 
     systemd.services.syncthing = {
-      unitConfig = {
-        RequiresMountsFor = cfg.lakeDir;
-        # Without a password, anyone who can reach the web UI could change what is synced
-        AssertPathExists = cfg.guiPasswordFile;
-      };
+      unitConfig.RequiresMountsFor = cfg.lakeDir;
       serviceConfig = {
         StateDirectory = baseNameOf stateDir;
         StateDirectoryMode = "0700";
@@ -167,8 +149,6 @@ in {
       };
     };
 
-    systemd.services.syncthing-init.serviceConfig.LoadCredential = "gui-password:${cfg.guiPasswordFile}";
-
     systemd.services.syncthing-folders = {
       description = "Offer each person's directory in Syncthing";
       wantedBy = ["multi-user.target"];
@@ -183,22 +163,6 @@ in {
         RuntimeDirectory = "syncthing-folders";
         RuntimeDirectoryMode = "0700";
         ExecStart = lib.getExe addFolders;
-      };
-    };
-
-    services.traefik.dynamicConfigOptions.http = {
-      routers.syncthing = {
-        rule = "Host(`${cfg.host}`)";
-        service = "syncthing";
-        entrypoints = ["websecure"];
-        middlewares = ["internal-whitelist"];
-        tls.domains = [{main = "local.cb-tech.me";} {sans = ["*.local.cb-tech.me"];}];
-        tls.certResolver = "cloudflare";
-      };
-      services.syncthing.loadBalancer = {
-        servers = [{url = "http://${guiAddress}";}];
-        # Syncthing on a loopback address refuses requests for any other hostname
-        passHostHeader = false;
       };
     };
   };
