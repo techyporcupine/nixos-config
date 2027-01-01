@@ -378,7 +378,7 @@ in {
             [
               "/var/secrets"
               "/run/credentials"
-              # Sockets that would let a script control the shared browsers or, by asking systemd
+              # Sockets that would let a script see any person's browser or, by asking systemd
               # for a user session, start programs outside the sandbox.
               "/nix/var/nix/daemon-socket/"
               "/run/dbus/"

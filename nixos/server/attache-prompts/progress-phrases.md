@@ -19,7 +19,7 @@ Spoken repeats while tools are in use.
 - This is taking a little while.
 
 # web_search
-The headings from here on are tool names, and "*" matches any ending. The phrase is said once, when the tool starts. A heading with no phrases keeps those tools silent, and the web page shows the "other tools" phrase.
+The headings from here on are tool names, and "*" matches any ending. Atty's own commands, such as "attache browser", have headings too. The phrase is said once, when the tool starts. A heading with no phrases keeps those tools silent, and the web page shows the "other tools" phrase.
 
 - I'm searching the web now.
 
@@ -31,13 +31,16 @@ Said when a search has finished.
 # web_fetch
 - I'm reading a web page.
 
-# browser_*
+# attache browser
 - I'm using the web browser now.
+
+# attache history
+- I'm looking through our past conversations.
 
 # read, grep, find, ls
 - I'm looking through some files.
 
-# return_to_home, end_conversation, identify_speaker, switch_model, request_user_driven_browsing
+# return_to_home, end_conversation, identify_speaker, switch_model, attache research
 
 # other tools
 - I'm working on that now.
