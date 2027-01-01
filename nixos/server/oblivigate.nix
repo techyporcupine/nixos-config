@@ -26,6 +26,10 @@ in {
         secret_name = "home_assistant";
         header_name = "Authorization";
         header_value = "Bearer {secret}";
+        websocket_auth = builtins.toJSON {
+          type = "auth";
+          access_token = "{secret}";
+        };
       };
       secrets.home_assistant = "env:HA_TOKEN";
     };

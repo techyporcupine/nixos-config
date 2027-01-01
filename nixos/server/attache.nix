@@ -12,7 +12,169 @@
   fesnyngPort = config.tp.server.fesnyng.port;
   noProxyList = "localhost,127.0.0.1,::1,10.15.0.11";
   promptsDir = "/run/attache-prompts";
+  skillsDir = "/run/attache-skills";
   scriptsDir = "/var/cache/attache-scripts";
+  cronDir = "${scriptsDir}/cron";
+
+  # nextRun LINE SINCE prints when a one-time crontab line is first due after SINCE, in seconds.
+  # It fails for lines that do not name one exact date.
+  nextRun = ''
+    nextRun() {
+      local m h d mo w cmd y t
+      read -r m h d mo w cmd <<< "$1"
+      [[ "$m $h $d $mo $w" =~ ^[0-9]+\ [0-9]+\ [0-9]+\ [0-9]+\ \*$ ]] || return 1
+      [[ $cmd =~ \#[[:space:]]*once[[:space:]]*$ ]] || return 1
+      y=$(date -d "@$2" +%Y)
+      for y in "$y" $((y + 1)); do
+        t=$(date -d "$y-$mo-$d $h:$m" +%s 2>/dev/null) || continue
+        if ((t > $2)); then echo "$t"; return; fi
+      done
+      return 1
+    }
+  '';
+
+  # A record in this directory holds the crontab line of a one-time job that has not finished.
+  runningDir = "${cronDir}/running";
+
+  # Start one-time jobs again that were interrupted, then ones that were missed.
+  # Every one-time job was still due when the crontab last changed, so one that should have run
+  # since then was missed, for example during a reboot.
+  cronStart = pkgs.writeShellScript "attache-cron-start" ''
+    ${nextRun}
+    since=$(stat -c %Y ${cronDir}/crontab)
+    for record in ${runningDir}/*; do
+      [[ -f $record ]] || continue
+      line=$(<"$record")
+      # A line still in the crontab was stopped before it started.
+      if [[ -z $line ]] || grep -qxF -- "$line" ${cronDir}/crontab; then
+        rm -f "$record"
+      else
+        /etc/attache/cron-shell --resume "$record"
+      fi
+    done
+    mapfile -t lines < ${cronDir}/crontab
+    for line in "''${lines[@]}"; do
+      due=$(nextRun "$line" "$since") || continue
+      if ((due <= $(date +%s))); then
+        echo "$(date '+%F %T') missed at $(date -d "@$due" '+%F %T'), starting late" >> ${cronDir}/cron.log
+        read -r _ _ _ _ _ job <<< "$line"
+        /etc/attache/cron-shell -c "$job"
+      fi
+    done
+    exec ${lib.getExe pkgs.supercronic} -quiet -inotify ${cronDir}/crontab
+  '';
+
+  notifyUser = pkgs.writeShellScriptBin "notify-user" ''
+    exec ${lib.getExe config.services.attache.package} notify-user "$@"
+  '';
+
+  # supercronic runs each scheduled job as: cronShell -c COMMAND
+  cronShell = pkgs.writeShellScript "attache-cron-shell" ''
+    set -o pipefail
+    log=${cronDir}/cron.log
+    record=
+    if [[ -n $(find "$log" -size +10M 2>/dev/null) ]]; then mv "$log" "$log.1"; fi
+
+    if [[ $1 == --resume ]]; then
+      record=$2
+      read -r first _ _ _ _ job < "$record"
+      if [[ $first == @* ]]; then read -r _ job < "$record"; fi
+      echo "$(date '+%F %T') interrupted by a restart, starting again" >> "$log"
+    else
+      read -r job <<< "$2"
+    fi
+
+    if [[ -z $record && $job =~ \#[[:space:]]*once$ ]]; then
+      exec 9>>${cronDir}/.lock
+      ${pkgs.util-linux}/bin/flock 9
+      now=$(date +%s)
+      since=$(stat -c %Y ${cronDir}/crontab)
+      mapfile -t lines < ${cronDir}/crontab
+      # Several lines can have the same command. The one that is due has the latest past date.
+      found=
+      foundAt=-1
+      for i in "''${!lines[@]}"; do
+        read -r m h d mo w cmd <<< "''${lines[i]}"
+        if [[ $m == @* ]]; then read -r m cmd <<< "''${lines[i]}"; fi
+        [[ $cmd == "$job" ]] || continue
+        at=$((now - 3600))
+        if [[ "$m $h $d $mo $w" =~ ^[0-9]+\ [0-9]+\ [0-9]+\ [0-9]+\ \*$ ]]; then
+          at=0
+          y=$(date +%Y)
+          for y in "$y" $((y - 1)); do
+            t=$(date -d "$y-$mo-$d $h:$m" +%s 2>/dev/null) || continue
+            if ((t <= now)); then at=$t; break; fi
+          done
+        fi
+        if ((at > foundAt)); then found=$i foundAt=$at; fi
+      done
+      if [[ -n $found ]]; then
+        mkdir -p ${runningDir}
+        record=$(mktemp ${runningDir}/XXXXXX)
+        printf '%s\n' "''${lines[found]}" > "$record"
+        sync "$record"
+        unset "lines[found]"
+        if ! printf '%s\n' "''${lines[@]}" | CRONTAB_LOCKED=1 ${crontab}/bin/crontab -; then
+          rm -f "$record"
+          echo "$(date '+%F %T') not started, could not remove one-time job: $job" >> "$log"
+          exit 1
+        fi
+        # Keep the old time, so that a restart still notices other jobs due at the same moment.
+        touch -d "@$since" ${cronDir}/crontab
+      fi
+      exec 9>&-
+    fi
+
+    echo "$(date '+%F %T') start: $job" >> "$log"
+    # Detached, because after an edit supercronic starts nothing until running jobs finish.
+    if [[ -z $record ]]; then
+      exec ${pkgs.util-linux}/bin/setsid -f bash -c "$job" >> "$log" 2>&1 < /dev/null
+    fi
+    # A restart kills the job and this shell together. The pause lets the shell be killed too,
+    # before it can remove the record.
+    # shellcheck disable=SC2016
+    exec ${pkgs.util-linux}/bin/setsid -f bash -c \
+      'bash -c "$1"; if (($? > 128)); then sleep 2; fi; rm -f "$2"' \
+      attache-once "$job" "$record" >> "$log" 2>&1 < /dev/null
+  '';
+
+  # Checks a crontab before installing it, because supercronic exits when it reads a bad line.
+  crontab = pkgs.writeShellScriptBin "crontab" ''
+    set -euo pipefail
+    ${nextRun}
+    file=${cronDir}/crontab
+    case ''${1-} in
+      -l) grep -v '^SHELL=' "$file" || true; exit ;;
+      -r) set -- /dev/null ;;
+      "" | -) set -- /dev/stdin ;;
+      -*) echo "usage: crontab FILE | crontab - | crontab -l | crontab -r" >&2; exit 2 ;;
+    esac
+    new=$(mktemp ${cronDir}/.crontab.XXXXXX)
+    trap 'rm -f "$new"' EXIT
+    { echo "SHELL=/etc/attache/cron-shell"; grep -v '^SHELL=' "$1" || true; } > "$new"
+    # A sixth field would be a year, and supercronic loops forever once that year has passed.
+    if grep -nE '^[[:space:]]*([0-9*][^[:space:]]*[[:space:]]+){5}[0-9*/,-]+[[:space:]]' "$new" >&2; then
+      echo "crontab: use exactly five time fields: minute hour day month weekday" >&2
+      exit 1
+    fi
+    if ! out=$(${lib.getExe pkgs.supercronic} -test "$new" 2>&1); then
+      echo "crontab: not installed: $out" >&2
+      exit 1
+    fi
+    if [[ -z ''${CRONTAB_LOCKED-} ]]; then
+      exec 9>>${cronDir}/.lock
+      ${pkgs.util-linux}/bin/flock 9
+    fi
+    cp "$file" "$file.previous"
+    cat "$new" > "$file"
+    if [[ -z ''${CRONTAB_LOCKED-} ]]; then
+      while IFS= read -r line; do
+        if due=$(nextRun "$line" "$(date +%s)"); then
+          echo "One-time job will run $(date -d "@$due" '+%A %F at %H:%M'): $line"
+        fi
+      done < "$new"
+    fi
+  '';
 
   # What Atty's scripts can use. Common libraries are here so that fewer have to be downloaded.
   scriptTools = [
@@ -27,12 +189,16 @@
       ps.pyyaml
       ps.requests
     ]))
+    pkgs.uv
     pkgs.nodejs
+    pkgs.pnpm
     pkgs.go
     pkgs.cargo
     pkgs.rustc
     pkgs.gcc
     pkgs.bashInteractive
+    crontab
+    notifyUser
     pkgs.coreutils
     pkgs.curl
     pkgs.diffutils
@@ -44,6 +210,7 @@
     pkgs.gnused
     pkgs.gnutar
     pkgs.gzip
+    (pkgs.callPackage ../pkgs/hab {})
     pkgs.jq
     pkgs.ripgrep
     pkgs.sqlite
@@ -82,6 +249,12 @@ in {
       defaultText = lib.literalMD "`nixos/server/attache-prompts` in the main user's `~/nixos-config` checkout";
       description = "Directory of prompt files on the host. Edits apply without a rebuild.";
     };
+    skillsSource = lib.mkOption {
+      type = lib.types.str;
+      default = "${config.users.users.${config.tp.username}.home}/nixos-config/nixos/server/attache-skills";
+      defaultText = lib.literalMD "`nixos/server/attache-skills` in the main user's `~/nixos-config` checkout";
+      description = "Directory of agent skills on the host, shared by everyone. Edits apply without a rebuild.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -114,31 +287,16 @@ in {
             paths = ["/api/states/assist_satellite."];
           }
         ];
-        "attache.pi".rules = [
-          {
-            host = "home.cb-tech.me";
-            methods = ["*"];
-          }
-        ];
-        # Atty's scripts can read everything in Home Assistant and call any service, but not
-        # change its configuration. Downloaded packages in a script get the same access.
-        "attache.scripts".rules = [
-          {
-            host = "home.cb-tech.me";
-            methods = ["GET"];
-            paths = ["/api/"];
-          }
-          {
-            host = "home.cb-tech.me";
-            methods = ["POST"];
-            paths = ["/api/services/" "/api/template"];
-          }
-        ];
+        # pi needs a token for the proxy, but only scripts use Home Assistant.
+        "attache.pi".rules = [];
+        # A package that a script downloads gets the same access.
+        "attache.scripts".rules = import ./ha-access.nix;
       };
       tokens = {
         "attache-scripts" = {
           grants = ["attache.scripts"];
-          ttl = "30d";
+          # Scheduled jobs keep the token that was current when attache-cron started.
+          ttl = "365d";
           group = "attache";
         };
         "attache-gateway" = {
@@ -193,6 +351,7 @@ in {
 
         pi = {
           binary = "pi";
+          skills_dir = skillsDir;
           idle_timeout = "15m";
           tools = "read,bash,edit,write,grep,find,ls";
           provider = "nitrogen";
@@ -219,18 +378,23 @@ in {
             [
               "/var/secrets"
               "/run/credentials"
-              # Sockets that would let a script control host services or the shared browsers.
+              # Sockets that would let a script control the shared browsers or, by asking systemd
+              # for a user session, start programs outside the sandbox.
               "/nix/var/nix/daemon-socket/"
               "/run/dbus/"
             ]
             ++ lib.optionals camofoxCfg.enable (map (n: "/run/camofox-${toString n}/") (lib.genList (i: i + 1) camofoxCfg.instances));
-          command_timeout = "15m";
           proxy_token_file = "/run/oblivigate/tokens/attache-scripts";
           env = {
             PATH = lib.makeBinPath scriptTools;
             HOME = "${scriptsDir}/home";
             TMPDIR = "${scriptsDir}/tmp";
             HA_URL = "https://home.cb-tech.me";
+            HAB_URL = "https://home.cb-tech.me";
+            # oblivigate replaces this with the real token, which nothing here can read.
+            HAB_TOKEN = "placeholder";
+            HAB_SKIP_UPDATE_CHECK = "1";
+            ATTACHE_NOTIFY_SOCKET = "/var/lib/attache/runtime/notify.sock";
 
             # Public certificate authorities plus oblivigate's own, which it uses for Home Assistant.
             SSL_CERT_FILE = "/run/oblivigate/ca-bundle.pem";
@@ -250,6 +414,11 @@ in {
             PIP_ONLY_BINARY = ":all:";
             PIP_REQUIRE_VIRTUALENV = "1";
             PIP_DISABLE_PIP_VERSION_CHECK = "1";
+            # pnpm counts minutes, and skips install scripts by default.
+            pnpm_config_minimum_release_age = "10080";
+            UV_EXCLUDE_NEWER = "7 days";
+            UV_NO_BUILD = "1";
+            UV_PYTHON_DOWNLOADS = "never";
 
             # Go modules only through the public proxy, which verifies checksums. Cargo has no age setting yet.
             GOPROXY = "https://proxy.golang.org";
@@ -389,6 +558,8 @@ in {
     systemd.tmpfiles.rules = [
       "d ${scriptsDir}/home 0750 attache attache -"
       "d ${scriptsDir}/tmp 0750 attache attache 7d"
+      "d ${cronDir} 0750 attache attache -"
+      "f ${cronDir}/crontab 0640 attache attache -"
     ];
 
     # Shared group for writable family data lake directories under /srv/lake.
@@ -415,6 +586,51 @@ in {
       }
     ];
 
+    environment.etc."attache/cron-shell".source = cronShell;
+
+    # Runs the crontab that Atty edits. The scheduler itself is inside the sandbox, so its jobs are too.
+    # Separate from attache.service, so restarting Attaché does not stop a long job.
+    systemd.services.attache-cron = {
+      description = "Scheduled jobs for Attaché";
+      wantedBy = ["multi-user.target"];
+      after = ["oblivigate.service" "attache.service"];
+      wants = ["oblivigate.service"];
+      unitConfig.RequiresMountsFor = "/srv/lake";
+      path = [pkgs.bash pkgs.bubblewrap];
+      serviceConfig = {
+        User = "attache";
+        Group = "attache";
+        LoadCredential = "members.json:/var/secrets/attache-members.json";
+        ExecStart = lib.escapeShellArgs [
+          (lib.getExe config.services.attache.package)
+          "jail-shell"
+          "--config"
+          ((pkgs.formats.json {}).generate "attache.json" config.services.attache.settings)
+          "--cwd"
+          cronDir
+          "--"
+          cronStart
+        ];
+        Restart = "always";
+        RestartSec = 10;
+        ReadWritePaths = ["/srv/lake"];
+        CacheDirectory = baseNameOf scriptsDir;
+        CacheDirectoryMode = "0750";
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectSystem = "strict";
+        ProtectKernelModules = true;
+        ProtectControlGroups = true;
+        ProtectClock = true;
+        LockPersonality = true;
+        RestrictRealtime = true;
+        UMask = "0027";
+        OOMPolicy = "continue";
+        OOMScoreAdjust = 500;
+        CPUWeight = 50;
+      };
+    };
+
     systemd.services.attache = {
       after = ["oblivigate.service"] ++ lib.optionals camofoxCfg.enable camofoxUnits;
       wants = ["oblivigate.service"];
@@ -429,18 +645,16 @@ in {
         ReadWritePaths = ["/var/lib/attache" "/srv/lake"];
         CacheDirectory = baseNameOf scriptsDir;
         CacheDirectoryMode = "0750";
-        # Limits for Attaché, its agents and their scripts together. With "continue", running out
-        # of memory kills the largest script instead of stopping Attaché.
-        MemoryHigh = "3G";
-        MemoryMax = "4G";
-        MemorySwapMax = "1G";
+        # Scripts may use whatever is free. Under pressure, other services get the processor first,
+        # and running out of memory stops a script rather than all of Attaché.
         OOMPolicy = "continue";
-        TasksMax = 1024;
-        CPUQuota = "400%";
         CPUWeight = 50;
         # A bind mount, because the attache user cannot follow a symlink into a private home directory.
         # The leading "-" lets Attaché start with its default prompts if the checkout is missing.
-        BindReadOnlyPaths = ["-${cfg.promptsSource}:${promptsDir}"];
+        BindReadOnlyPaths = [
+          "-${cfg.promptsSource}:${promptsDir}"
+          "-${cfg.skillsSource}:${skillsDir}"
+        ];
       };
     };
 

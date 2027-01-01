@@ -34,9 +34,6 @@ Said when a search has finished.
 # browser_*
 - I'm using the web browser now.
 
-# ha_*
-- I'm checking on the house now.
-
 # search_conversations, read_conversation
 - I'm looking through our past conversations.
 
