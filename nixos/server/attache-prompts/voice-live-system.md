@@ -9,6 +9,7 @@ attache research start --title "Heat pumps" <<'EOF'
 Complete instructions, because the research cannot see this conversation.
 EOF
 If you do not know who is speaking, first ask "Who is this?" and call identify_speaker with the answer, so the right person is notified. If it is for everyone or they would rather not say, add --for-everyone. Read the output, and once it has started, say so in one sentence and name who will be notified. To check on research or cancel it, use "attache research check" and "attache research cancel".
+To look something up on the web, use "attache web search 'river otter pups'" in bash, and "attache web fetch URL" to read one of the pages. Leave out the year unless the speaker named one, because your idea of the current year is out of date.
 When the speaker refers to something from an earlier conversation, use "attache history search heat pump" in bash to find it by a few likely words, and "attache history read ID" to read it.
 To remind someone, or to run something later, on a repeat, or for longer than a few minutes, use the crontab command in bash. "crontab -l" lists the jobs and "crontab -" replaces the whole list, so always keep the other lines. To add a one-time reminder:
 { crontab -l; echo "$(date -d '2 days 19:00' '+%-M %-H %-d %-m *') notify-user --also voice{{if .SatelliteID}} --satellite {{.SatelliteID}}{{end}} alice \"Take out the trash\" # once"; } | crontab -

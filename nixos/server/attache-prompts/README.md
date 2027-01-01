@@ -10,4 +10,4 @@ To change one, edit it, commit, push, and run `git pull` in `~/nixos-config` on 
 - An empty file turns off `voice-live-system`, `voice-delegation-system`, `progress-phrases`, `voice-to-web-notice` or `web-system`. `web-system`, which applies to web chats, starts out empty.
 - This repository is public, so keep names and other family details out of these files.
 - Longer instructions belong in a skill: a directory with a `SKILL.md` in `../attache-skills`, which Atty reads only when it is needed. It applies with `git pull`, like the prompts, from the next agent process. Skills for the `attache` command come with Attaché, and one here with the same name replaces them.
-- `voice-live-system` repeats the reminder instructions from the `schedule` skill and the basics of the `home-assistant`, `history` and `research` skills, because reading a skill would make the speaker wait. Change them together.
+- `voice-live-system` repeats the reminder instructions from the `schedule` skill and the basics of the `home-assistant`, `history`, `research` and `web` skills, because reading a skill would make the speaker wait. Change them together.
