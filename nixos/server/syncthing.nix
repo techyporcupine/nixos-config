@@ -83,11 +83,18 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
-    # Members of this group, such as Attaché, can read the synced files
-    users.groups.lake = {};
+    assertions = [
+      {
+        assertion = config.tp.server.attache.enable;
+        message = "tp.server.syncthing runs as the attache user, so it needs tp.server.attache.";
+      }
+    ];
 
     services.syncthing = {
       enable = true;
+      # Atty writes to the synced directories. One shared account means each can always
+      # change the other's files.
+      user = "attache";
       group = "lake";
       dataDir = stateDir;
       configDir = stateDir;
@@ -116,6 +123,29 @@ in {
       };
     };
 
+    services.attache.settings.sandbox = {
+      writable_paths = ["${cfg.lakeDir}/{member}/syncthing"];
+      # Syncthing's private key and API key
+      hidden_paths = ["${stateDir}/"];
+    };
+
+    systemd.services.syncthing-dirs = {
+      description = "Create each person's Syncthing directory";
+      wantedBy = ["multi-user.target"];
+      before = ["attache.service"];
+      unitConfig.RequiresMountsFor = cfg.lakeDir;
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = makeDirs;
+      };
+    };
+
+    # Its sandbox makes a directory writable only if the directory exists when it starts
+    systemd.services.attache-cron = {
+      wants = ["syncthing-dirs.service"];
+      after = ["syncthing-dirs.service"];
+    };
+
     systemd.services.syncthing = {
       unitConfig = {
         RequiresMountsFor = cfg.lakeDir;
@@ -129,6 +159,11 @@ in {
         ProtectSystem = "strict";
         ProtectHome = true;
         ReadWritePaths = [cfg.lakeDir];
+        InaccessiblePaths = [
+          "-/var/lib/attache"
+          "-/var/cache/attache-scripts"
+          "-/run/oblivigate"
+        ];
       };
     };
 
@@ -140,15 +175,13 @@ in {
       requires = ["syncthing.service"];
       unitConfig.RequiresMountsFor = cfg.lakeDir;
       # syncthing-init sets the defaults that new folders get
-      after = ["syncthing.service" "syncthing-init.service"];
+      after = ["syncthing.service" "syncthing-init.service" "syncthing-dirs.service"];
       serviceConfig = {
         Type = "oneshot";
         User = config.services.syncthing.user;
         Group = "lake";
         RuntimeDirectory = "syncthing-folders";
         RuntimeDirectoryMode = "0700";
-        # "+" runs this as root, because each person's directory belongs to root
-        ExecStartPre = "+${makeDirs}";
         ExecStart = lib.getExe addFolders;
       };
     };
