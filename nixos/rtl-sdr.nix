@@ -20,7 +20,8 @@ in {
 
     environment.systemPackages = [
       pkgs.gqrx
-      pkgs.gnuradio
+      # castxml, needed to build gnuradio, fails with the LLVM in unstable (nixpkgs PR 608518)
+      pkgs.stable.gnuradio
       pkgs.noaa-apt
       pkgs.gpredict
       pkgs.gqrx
