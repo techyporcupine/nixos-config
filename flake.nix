@@ -70,8 +70,8 @@
 
     # AI coding tools (supplies the static Paseo web UI served alongside paseo-relay)
     nix-ai-tools = {
+      # Keeps its own nixpkgs so that its packages match the ones in cache.numtide.com
       url = "github:numtide/nix-ai-tools";
-      inputs.nixpkgs.follows = "nixpkgs";
     };
 
     # Kokoro TTS standalone flake
