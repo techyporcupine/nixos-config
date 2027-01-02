@@ -76,6 +76,7 @@
       in {
         enable = true;
         candidates = ["smart-glimmer" "smart-qwen" "smart-pi" "smart-pi-think" "inkling" "medium"];
+        fallback = "smart-glimmer";
         # Muse Glimmer 1.5's template only accepts low, medium, high, and xhigh. The server turns thinking off for
         # none and off in the request body, but passes a template kwarg straight to the template, which rejects it.
         paramMap."smart-glimmer" = let
