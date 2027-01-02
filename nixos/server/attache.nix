@@ -439,7 +439,6 @@ in {
 
         models = {
           smart_proxy_url = cfg.smartProxyUrl;
-          default_shared = "medium";
           title_model = "fast";
           title_url = cfg.smartProxyUrl;
           providers = [
@@ -465,7 +464,6 @@ in {
             {
               alias = "medium";
               display_name = "Medium";
-              synonyms = ["default" "everyday"];
               provider = "nitrogen";
               model_id = "smart";
               preset = "medium";
