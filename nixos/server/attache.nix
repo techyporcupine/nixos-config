@@ -8,6 +8,7 @@
   cfg = config.tp.server.attache;
   camofoxCfg = config.tp.server.camofox;
   camofoxUnits = map (n: "camofox-${toString n}.service") (lib.genList (i: i + 1) camofoxCfg.instances);
+  pi = inputs.nix-ai-tools.packages.${pkgs.stdenv.hostPlatform.system}.pi;
   oblivigatePort = config.services.oblivigate.proxyPort;
   fesnyngPort = config.tp.server.fesnyng.port;
   noProxyList = "localhost,127.0.0.1,::1,10.15.0.11";
@@ -314,13 +315,17 @@ in {
 
     services.attache = {
       enable = true;
+      # Attaché's tests check what this version of pi sends to the model server.
+      package = inputs.attache.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
+        env = (old.env or {}) // {ATTACHE_TEST_PI = lib.getExe pi;};
+      });
       # Must define ATTACHE_OIDC_CLIENT_SECRET (and ATTACHE_HA_VOICE_TOKEN) as 0600 root:root.
       # When camofox is enabled, also load its environment file for CAMOFOX_ACCESS_KEY (stripped before spawning pi).
       environmentFile =
         ["/var/secrets/attache-env"]
         ++ lib.optionals camofoxCfg.enable [camofoxCfg.environmentFile];
       extraPath = [
-        inputs.nix-ai-tools.packages.${pkgs.stdenv.hostPlatform.system}.pi
+        pi
         pkgs.bash
         pkgs.bubblewrap
         pkgs.ripgrep
@@ -444,6 +449,16 @@ in {
               base_url = "${cfg.smartProxyUrl}/v1";
               api = "openai-completions";
               api_key = "local";
+              # smart-proxy turns an effort that the loaded model lacks into the closest one it has.
+              compat = {
+                supportsDeveloperRole = false;
+                thinkingFormat = "chat-template";
+                chatTemplateKwargs = {
+                  enable_thinking."$var" = "thinking.enabled";
+                  reasoning_effort."$var" = "thinking.effort";
+                  preserve_thinking = true;
+                };
+              };
             }
           ];
           catalog = [
@@ -456,18 +471,7 @@ in {
               preset = "medium";
               kind = "shared";
               supports_images = true;
-              reasoning = true;
               context_window = 131072;
-              # Qwen 4's template has no medium level. Pi offers xhigh only when a model maps it.
-              thinking_map = {
-                off = "off";
-                low = "low";
-                high = "high";
-                xhigh = "xhigh";
-              };
-              provider_thinking_map = {
-                xhigh = "xhigh";
-              };
             }
             {
               alias = "smart-pi-think";
@@ -478,14 +482,7 @@ in {
               preset = "smart-pi-think";
               kind = "shared";
               supports_images = false;
-              reasoning = true;
               context_window = 131072;
-              provider_thinking_map = {
-                off = "none";
-              };
-              compat = {
-                thinkingFormat = "chat-template";
-              };
             }
             {
               alias = "smart-pi";
@@ -496,7 +493,6 @@ in {
               preset = "smart-pi";
               kind = "shared";
               supports_images = false;
-              reasoning = false;
               context_window = 131072;
             }
             {
@@ -508,7 +504,6 @@ in {
               preset = "smart-glimmer";
               kind = "shared";
               supports_images = true;
-              reasoning = true;
               context_window = 131072;
             }
             {
@@ -519,7 +514,6 @@ in {
               model_id = "fast";
               kind = "conversation";
               supports_images = false;
-              reasoning = false;
               context_window = 131072;
             }
           ];
